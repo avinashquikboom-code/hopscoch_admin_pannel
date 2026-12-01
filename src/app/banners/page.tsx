@@ -9,14 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { DataTable, type ColumnDef } from '@/components/ui/data-table';
 import {
   Sheet,
   SheetContent,
@@ -57,7 +50,7 @@ import {
   EyeOff,
   Link as LinkIcon,
   Loader2
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
 import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from '@/components/ui/toast';
 
@@ -86,14 +79,14 @@ const bannerTypes = {
   home: { label: 'Home Banner', color: 'bg-teal-500/10 text-teal-500 border-teal-500/20' },
   offer: { label: 'Offer Block', color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
   slider: { label: 'Slider Hero', color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
-  popup: { label: 'Modal Popup', color: 'bg-purple-500/10 text-purple-500 border-purple-500/20' },
+  popup: { label: 'Modal Popup', color: 'bg-teal-500/10 text-teal-500 border-teal-500/20' },
 };
 
 const bannerGradients = [
   'from-teal-400 to-emerald-500 text-white',
   'from-blue-400 to-indigo-500 text-white',
   'from-amber-400 to-orange-500 text-white',
-  'from-purple-400 to-pink-500 text-white',
+  'from-teal-400 to-sky-500 text-white',
 ];
 
 export default function BannersPage() {
@@ -324,6 +317,183 @@ export default function BannersPage() {
     };
   }, [bannersList]);
 
+  // Banners keep their manual position order (moved with the arrows), so column sorting is off.
+  const bannerColumns: ColumnDef<any>[] = [
+    {
+      id: 'visual',
+      header: 'Visual Mock',
+      enableSorting: false,
+      cell: ({ row }) => {
+        const banner = row.original;
+        return banner.imageUrl ? (
+          <img
+            src={getImageUrl(banner.imageUrl)}
+            alt={banner.title}
+            className="w-28 h-14 rounded-lg object-cover shadow-inner border border-border/20"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src =
+                'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=300&q=80';
+            }}
+          />
+        ) : (
+          <div
+            className={`w-28 h-14 rounded-lg bg-gradient-to-tr ${bannerGradients[row.index % bannerGradients.length]} flex items-center justify-center flex-shrink-0 shadow-inner relative overflow-hidden`}
+          >
+            <ImageIcon className="h-5 w-5 text-white/50" />
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: 'title',
+      header: 'Banner Detail',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <div className="flex flex-col min-w-0">
+          <span className="font-semibold text-sm text-foreground truncate">{row.original.title}</span>
+          <div className="flex items-center gap-1 text-xs text-muted-foreground font-light mt-0.5 truncate">
+            <LinkIcon className="h-3 w-3 flex-shrink-0" />
+            <span>{row.original.link}</span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'type',
+      header: 'Placement Type',
+      enableSorting: false,
+      cell: ({ row }) => {
+        const typeConfig = bannerTypes[row.original.type as keyof typeof bannerTypes] || {
+          label: 'Custom',
+          color: 'bg-muted text-foreground border-transparent',
+        };
+        return (
+          <Badge className={`rounded-md px-2 py-0.5 text-xs font-semibold border ${typeConfig.color}`}>
+            {typeConfig.label}
+          </Badge>
+        );
+      },
+    },
+    {
+      accessorKey: 'position',
+      header: 'Position',
+      enableSorting: false,
+      meta: { align: 'center' },
+      cell: ({ row }) => <span className="font-bold text-foreground">{row.original.position}</span>,
+    },
+    {
+      id: 'dates',
+      header: 'Date Campaign Timeline',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <div className="flex items-center gap-1.5 text-sm text-muted-foreground font-normal">
+          <Calendar className="h-3.5 w-3.5 text-muted-foreground/60" />
+          <span>
+            {row.original.startDate} – {row.original.endDate}
+          </span>
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'isActive',
+      header: 'Status',
+      enableSorting: false,
+      meta: { align: 'center' },
+      cell: ({ row }) => (
+        <Badge
+          className={`rounded-md px-2.5 py-1 text-xs font-semibold border select-none ${
+            row.original.isActive
+              ? 'bg-emerald-500/10 text-emerald-500 dark:bg-emerald-500/5 dark:text-emerald-400 border-emerald-500/20'
+              : 'bg-gray-500/10 text-gray-500 border-gray-500/20'
+          }`}
+        >
+          {row.original.isActive ? 'Active' : 'Inactive'}
+        </Badge>
+      ),
+    },
+    {
+      id: 'sorting',
+      header: 'Sorting',
+      enableSorting: false,
+      meta: { align: 'center' },
+      cell: ({ row }) => (
+        <div className="flex justify-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Move up"
+            className="h-8 w-8 rounded-lg hover:bg-muted"
+            onClick={() => moveBanner(row.original.id, 'up')}
+            disabled={row.index === 0}
+          >
+            <ArrowUp className="h-4 w-4 text-muted-foreground" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Move down"
+            className="h-8 w-8 rounded-lg hover:bg-muted"
+            onClick={() => moveBanner(row.original.id, 'down')}
+            disabled={row.index === filteredBanners.length - 1}
+          >
+            <ArrowDown className="h-4 w-4 text-muted-foreground" />
+          </Button>
+        </div>
+      ),
+    },
+    {
+      id: 'actions',
+      header: '',
+      enableSorting: false,
+      meta: { align: 'right', headerClassName: 'w-16' },
+      cell: ({ row }) => {
+        const banner = row.original;
+        return (
+          <div onClick={(e) => e.stopPropagation()}>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <div className="ml-auto h-8 w-8 rounded-lg hover:bg-muted/80 flex items-center justify-center cursor-pointer transition-colors border-none bg-transparent">
+                    <MoreVertical className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                }
+              />
+              <DropdownMenuContent align="end" className="p-2 rounded-lg bg-card border border-border/40 w-36">
+                <DropdownMenuItem
+                  onClick={() => setSelectedBanner(banner)}
+                  className="p-2 rounded-md hover:bg-muted cursor-pointer text-sm font-medium"
+                >
+                  <Eye className="mr-2 h-4 w-4 text-[#14b8a6]" /> Preview Ad
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => handleToggleActive(banner.id)}
+                  className="p-2 rounded-md hover:bg-muted cursor-pointer text-sm font-medium"
+                >
+                  {banner.isActive ? (
+                    <>
+                      <EyeOff className="mr-2 h-4 w-4 text-amber-500" /> Hide Online
+                    </>
+                  ) : (
+                    <>
+                      <Globe className="mr-2 h-4 w-4 text-emerald-500" /> Make Visible
+                    </>
+                  )}
+                </DropdownMenuItem>
+                <Separator className="my-1 border-border/10" />
+                <DropdownMenuItem
+                  onClick={() => handleDeleteBanner(banner.id)}
+                  className="p-2 rounded-md hover:bg-rose-500/10 text-rose-500 cursor-pointer text-sm font-medium"
+                >
+                  <Trash2 className="mr-2 h-4 w-4 text-rose-500" /> Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        );
+      },
+    },
+  ];
+
   return (
     <AdminLayout>
       <div className="space-y-6 pb-12">
@@ -425,159 +595,20 @@ export default function BannersPage() {
 
             {/* Table */}
             <div className="border border-border/30 rounded-xl overflow-hidden bg-card/40">
-              <Table>
-                <TableHeader className="bg-muted/30">
-                  <TableRow className="hover:bg-transparent border-b border-border/20">
-                    <TableHead className="font-bold text-xs uppercase tracking-wider text-muted-foreground py-4">Visual Mock</TableHead>
-                    <TableHead className="font-bold text-xs uppercase tracking-wider text-muted-foreground py-4">Banner Detail</TableHead>
-                    <TableHead className="font-bold text-xs uppercase tracking-wider text-muted-foreground py-4">Placement Type</TableHead>
-                    <TableHead className="font-bold text-xs uppercase tracking-wider text-muted-foreground py-4 text-center">Position</TableHead>
-                    <TableHead className="font-bold text-xs uppercase tracking-wider text-muted-foreground py-4">Date Campaign Timeline</TableHead>
-                    <TableHead className="font-bold text-xs uppercase tracking-wider text-muted-foreground py-4 text-center">Status</TableHead>
-                    <TableHead className="font-bold text-xs uppercase tracking-wider text-muted-foreground py-4 text-center">Sorting</TableHead>
-                    <TableHead className="w-16 py-4" />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredBanners.map((banner, idx) => {
-                    const typeConfig = bannerTypes[banner.type as keyof typeof bannerTypes] || { label: 'Custom', color: 'bg-muted text-foreground border-transparent' };
-                    return (
-                      <TableRow 
-                        key={banner.id}
-                        onClick={() => setSelectedBanner(banner)}
-                        className="hover:bg-muted/20 border-b border-border/20 transition-colors cursor-pointer group/row"
-                      >
-                        {/* Visual Mock thumbnail */}
-                        <TableCell className="py-4">
-                          {banner.imageUrl ? (
-                            <img 
-                              src={getImageUrl(banner.imageUrl)} 
-                              alt={banner.title} 
-                              className="w-28 h-14 rounded-lg object-cover shadow-inner border border-border/20"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=300&q=80';
-                              }}
-                            />
-                          ) : (
-                            <div className={`w-28 h-14 rounded-lg bg-gradient-to-tr ${bannerGradients[idx % bannerGradients.length]} flex items-center justify-center flex-shrink-0 shadow-inner relative overflow-hidden`}>
-                              <ImageIcon className="h-5 w-5 text-white/50" />
-                            </div>
-                          )}
-                        </TableCell>
-
-                        {/* Title and URL link */}
-                        <TableCell className="py-4">
-                          <div className="flex flex-col min-w-0">
-                            <span className="font-semibold text-sm text-foreground truncate">{banner.title}</span>
-                            <div className="flex items-center gap-1 text-xs text-muted-foreground font-light mt-0.5 truncate">
-                              <LinkIcon className="h-3 w-3 flex-shrink-0" />
-                              <span>{banner.link}</span>
-                            </div>
-                          </div>
-                        </TableCell>
-
-                        {/* Type badge */}
-                        <TableCell className="py-4">
-                          <Badge className={`rounded-md px-2 py-0.5 text-xs font-semibold border ${typeConfig.color}`}>
-                            {typeConfig.label}
-                          </Badge>
-                        </TableCell>
-
-                        {/* Position Index */}
-                        <TableCell className="py-4 text-center font-bold text-foreground">
-                          {banner.position}
-                        </TableCell>
-
-                        {/* Dates */}
-                        <TableCell className="py-4 text-sm text-muted-foreground font-normal">
-                          <div className="flex items-center gap-1.5">
-                            <Calendar className="h-3.5 w-3.5 text-muted-foreground/60" />
-                            <span>{banner.startDate} – {banner.endDate}</span>
-                          </div>
-                        </TableCell>
-
-                        {/* Status */}
-                        <TableCell className="py-4 text-center">
-                          <Badge
-                            className={`rounded-md px-2.5 py-1 text-xs font-semibold border select-none ${
-                              banner.isActive
-                                ? 'bg-emerald-500/10 text-emerald-500 dark:bg-emerald-500/5 dark:text-emerald-400 border-emerald-500/20'
-                                : 'bg-gray-500/10 text-gray-500 border-gray-500/20'
-                            }`}
-                          >
-                            {banner.isActive ? 'Active' : 'Inactive'}
-                          </Badge>
-                        </TableCell>
-
-                        {/* Sorting triggers */}
-                        <TableCell className="py-4" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex justify-center gap-0.5">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 rounded-lg hover:bg-muted"
-                              onClick={() => moveBanner(banner.id, 'up')}
-                              disabled={idx === 0}
-                            >
-                              <ArrowUp className="h-4 w-4 text-muted-foreground" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 rounded-lg hover:bg-muted"
-                              onClick={() => moveBanner(banner.id, 'down')}
-                              disabled={idx === filteredBanners.length - 1}
-                            >
-                              <ArrowDown className="h-4 w-4 text-muted-foreground" />
-                            </Button>
-                          </div>
-                        </TableCell>
-
-                        {/* Actions dropdown */}
-                        <TableCell className="py-4 text-right" onClick={(e) => e.stopPropagation()}>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger render={
-                              <div className="h-8 w-8 rounded-lg hover:bg-muted/80 flex items-center justify-center cursor-pointer transition-colors border-none bg-transparent">
-                                <MoreVertical className="h-4 w-4 text-muted-foreground" />
-                              </div>
-                            } />
-                            <DropdownMenuContent align="end" className="p-2 rounded-lg bg-card border border-border/40 w-36">
-                              <DropdownMenuItem onClick={() => setSelectedBanner(banner)} className="p-2 rounded-md hover:bg-muted cursor-pointer text-sm font-medium">
-                                <Eye className="mr-2 h-4 w-4 text-[#14b8a6]" /> Preview Ad
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => handleToggleActive(banner.id)} className="p-2 rounded-md hover:bg-muted cursor-pointer text-sm font-medium">
-                                {banner.isActive ? (
-                                  <>
-                                    <EyeOff className="mr-2 h-4 w-4 text-amber-500" /> Hide Online
-                                  </>
-                                ) : (
-                                  <>
-                                    <Globe className="mr-2 h-4 w-4 text-emerald-500" /> Make Visible
-                                  </>
-                                )}
-                              </DropdownMenuItem>
-                              <Separator className="my-1 border-border/10" />
-                              <DropdownMenuItem onClick={() => handleDeleteBanner(banner.id)} className="p-2 rounded-md hover:bg-rose-500/10 text-rose-500 cursor-pointer text-sm font-medium">
-                                <Trash2 className="mr-2 h-4 w-4 text-rose-500" /> Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                  {filteredBanners.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={8} className="py-12 text-center text-sm text-muted-foreground">
-                        <div className="flex flex-col items-center justify-center space-y-3">
-                          <AlertTriangle className="h-8 w-8 text-muted-foreground/60" />
-                          <p className="text-sm font-semibold text-muted-foreground">No matching banners found</p>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+              <DataTable
+                columns={bannerColumns}
+                data={filteredBanners}
+                pageSize={false}
+                getRowId={(b) => String(b.id)}
+                onRowClick={setSelectedBanner}
+                className="group/row"
+                empty={
+                  <div className="flex flex-col items-center justify-center space-y-3">
+                    <AlertTriangle className="h-8 w-8 text-muted-foreground/60" />
+                    <p className="text-sm font-semibold text-muted-foreground">No matching banners found</p>
+                  </div>
+                }
+              />
             </div>
           </CardContent>
         </Card>
@@ -608,7 +639,7 @@ export default function BannersPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1.5 col-span-2">
                     <Label htmlFor="link" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Redirect Link URL</Label>
                     <div className="relative">
@@ -665,7 +696,7 @@ export default function BannersPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1.5 col-span-2">
                     <Label htmlFor="description" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Description Details</Label>
                     <Input 

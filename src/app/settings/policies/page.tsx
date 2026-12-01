@@ -1,18 +1,32 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { AdminLayout } from '@/components/layout/admin-layout';
+import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { DataTable, type ColumnDef } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import { API_BASE } from '@/lib/api';
 import {
@@ -26,10 +40,10 @@ import {
   RefreshCw,
   Search,
   CheckCircle2,
-  XCircle,
   Loader2,
   Save,
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
+import { cn } from '@/lib/utils';
 
 interface PolicyCategory {
   id: number;
@@ -81,12 +95,14 @@ export default function LegalPoliciesPage() {
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
+  const [selectedCategoryFilter, setSelectedCategoryFilter] =
+    useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
 
-  // Modals
-  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
-  const [editingCategory, setEditingCategory] = useState<PolicyCategory | null>(null);
+  // Right-side Category Drawer
+  const [categoryDrawerOpen, setCategoryDrawerOpen] = useState(false);
+  const [editingCategory, setEditingCategory] =
+    useState<PolicyCategory | null>(null);
   const [categoryForm, setCategoryForm] = useState({
     name: '',
     slug: '',
@@ -95,7 +111,8 @@ export default function LegalPoliciesPage() {
     isActive: true,
   });
 
-  const [policyModalOpen, setPolicyModalOpen] = useState(false);
+  // Right-side Policy Drawer
+  const [policyDrawerOpen, setPolicyDrawerOpen] = useState(false);
   const [editingPolicy, setEditingPolicy] = useState<PolicyItem | null>(null);
   const [policyForm, setPolicyForm] = useState({
     categoryId: 0,
@@ -107,25 +124,26 @@ export default function LegalPoliciesPage() {
     isActive: true,
   });
 
+  // Right-side Preview Drawer
   const [previewPolicy, setPreviewPolicy] = useState<PolicyItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Fetch all data
   const fetchData = async () => {
     setLoading(true);
     try {
-      // 1. Fetch Categories
-      const catRes = await fetch(`${API_BASE}/api/v1/admin/policy-categories`, {
-        headers: authHeaders(),
-      }).catch(() => null);
+      const catRes = await fetch(
+        `${API_BASE}/api/v1/admin/policy-categories`,
+        { headers: authHeaders() }
+      ).catch(() => null);
 
       let loadedCategories: PolicyCategory[] = [];
       if (catRes && catRes.ok) {
         const json = await catRes.json();
         loadedCategories = json.data || [];
       } else {
-        // Fallback to public endpoint
-        const pubCatRes = await fetch(`${API_BASE}/api/v1/policy-categories`).catch(() => null);
+        const pubCatRes = await fetch(
+          `${API_BASE}/api/v1/policy-categories`
+        ).catch(() => null);
         if (pubCatRes && pubCatRes.ok) {
           const json = await pubCatRes.json();
           loadedCategories = json.data || [];
@@ -133,7 +151,6 @@ export default function LegalPoliciesPage() {
       }
       setCategories(loadedCategories);
 
-      // 2. Fetch Policies
       const polRes = await fetch(`${API_BASE}/api/v1/admin/policies`, {
         headers: authHeaders(),
       }).catch(() => null);
@@ -143,15 +160,16 @@ export default function LegalPoliciesPage() {
         const json = await polRes.json();
         loadedPolicies = json.data || [];
       } else {
-        // Fallback to public endpoint
-        const pubPolRes = await fetch(`${API_BASE}/api/v1/policies`).catch(() => null);
+        const pubPolRes = await fetch(`${API_BASE}/api/v1/policies`).catch(
+          () => null
+        );
         if (pubPolRes && pubPolRes.ok) {
           const json = await pubPolRes.json();
           loadedPolicies = json.data || [];
         }
       }
       setPolicies(loadedPolicies);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Failed to load policies data:', err);
       toast.error('Failed to connect to backend service');
     } finally {
@@ -160,12 +178,61 @@ export default function LegalPoliciesPage() {
   };
 
   useEffect(() => {
-    fetchData();
+    let active = true;
+    const init = async () => {
+      try {
+        const catRes = await fetch(
+          `${API_BASE}/api/v1/admin/policy-categories`,
+          { headers: authHeaders() }
+        ).catch(() => null);
+
+        let loadedCategories: PolicyCategory[] = [];
+        if (catRes && catRes.ok) {
+          const json = await catRes.json();
+          loadedCategories = json.data || [];
+        } else {
+          const pubCatRes = await fetch(
+            `${API_BASE}/api/v1/policy-categories`
+          ).catch(() => null);
+          if (pubCatRes && pubCatRes.ok) {
+            const json = await pubCatRes.json();
+            loadedCategories = json.data || [];
+          }
+        }
+        if (active) setCategories(loadedCategories);
+
+        const polRes = await fetch(`${API_BASE}/api/v1/admin/policies`, {
+          headers: authHeaders(),
+        }).catch(() => null);
+
+        let loadedPolicies: PolicyItem[] = [];
+        if (polRes && polRes.ok) {
+          const json = await polRes.json();
+          loadedPolicies = json.data || [];
+        } else {
+          const pubPolRes = await fetch(`${API_BASE}/api/v1/policies`).catch(
+            () => null
+          );
+          if (pubPolRes && pubPolRes.ok) {
+            const json = await pubPolRes.json();
+            loadedPolicies = json.data || [];
+          }
+        }
+        if (active) setPolicies(loadedPolicies);
+      } catch (err) {
+        console.error('Failed to load policies data:', err);
+        if (active) toast.error('Failed to connect to backend service');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void init();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // -------------------------------------------------------------------------
   // Category Handlers
-  // -------------------------------------------------------------------------
   const openCreateCategory = () => {
     setEditingCategory(null);
     setCategoryForm({
@@ -175,7 +242,7 @@ export default function LegalPoliciesPage() {
       sortOrder: categories.length + 1,
       isActive: true,
     });
-    setCategoryModalOpen(true);
+    setCategoryDrawerOpen(true);
   };
 
   const openEditCategory = (cat: PolicyCategory) => {
@@ -187,7 +254,7 @@ export default function LegalPoliciesPage() {
       sortOrder: cat.sortOrder,
       isActive: cat.isActive,
     });
-    setCategoryModalOpen(true);
+    setCategoryDrawerOpen(true);
   };
 
   const handleSaveCategory = async () => {
@@ -211,15 +278,19 @@ export default function LegalPoliciesPage() {
       });
 
       if (res.ok) {
-        toast.success(`Category ${editingCategory ? 'updated' : 'created'} successfully!`);
-        setCategoryModalOpen(false);
+        toast.success(
+          `Category ${editingCategory ? 'updated' : 'created'} successfully!`
+        );
+        setCategoryDrawerOpen(false);
         fetchData();
       } else {
         const json = await res.json().catch(() => ({}));
         toast.error(json.message || 'Failed to save category');
       }
-    } catch (err: any) {
-      toast.error(`Network error: ${err.message}`);
+    } catch (err: unknown) {
+      toast.error(
+        `Network error: ${err instanceof Error ? err.message : 'Unknown error'}`
+      );
     } finally {
       setSubmitting(false);
     }
@@ -227,15 +298,20 @@ export default function LegalPoliciesPage() {
 
   const handleToggleCategoryStatus = async (cat: PolicyCategory) => {
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/policy-categories/${cat.id}`, {
-        method: 'PUT',
-        headers: authHeaders(),
-        body: JSON.stringify({ isActive: !cat.isActive }),
-      });
+      const res = await fetch(
+        `${API_BASE}/api/v1/admin/policy-categories/${cat.id}`,
+        {
+          method: 'PUT',
+          headers: authHeaders(),
+          body: JSON.stringify({ isActive: !cat.isActive }),
+        }
+      );
       if (res.ok) {
         toast.success(`Category "${cat.name}" status updated!`);
         setCategories((prev) =>
-          prev.map((c) => (c.id === cat.id ? { ...c, isActive: !c.isActive } : c))
+          prev.map((c) =>
+            c.id === cat.id ? { ...c, isActive: !c.isActive } : c
+          )
         );
       } else {
         toast.error('Failed to update status');
@@ -246,14 +322,21 @@ export default function LegalPoliciesPage() {
   };
 
   const handleDeleteCategory = async (id: number, name: string) => {
-    if (!confirm(`Are you sure you want to delete category "${name}"? This will also affect policies under it.`)) {
+    if (
+      !confirm(
+        `Are you sure you want to delete category "${name}"? This will also affect policies under it.`
+      )
+    ) {
       return;
     }
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/policy-categories/${id}`, {
-        method: 'DELETE',
-        headers: authHeaders(),
-      });
+      const res = await fetch(
+        `${API_BASE}/api/v1/admin/policy-categories/${id}`,
+        {
+          method: 'DELETE',
+          headers: authHeaders(),
+        }
+      );
       if (res.ok) {
         toast.success(`Category "${name}" deleted!`);
         fetchData();
@@ -261,14 +344,14 @@ export default function LegalPoliciesPage() {
         const json = await res.json().catch(() => ({}));
         toast.error(json.message || 'Failed to delete category');
       }
-    } catch (err: any) {
-      toast.error(`Error: ${err.message}`);
+    } catch (err: unknown) {
+      toast.error(
+        `Error: ${err instanceof Error ? err.message : 'Unknown error'}`
+      );
     }
   };
 
-  // -------------------------------------------------------------------------
   // Policy Handlers
-  // -------------------------------------------------------------------------
   const openCreatePolicy = () => {
     setEditingPolicy(null);
     const defaultCatId = categories.length > 0 ? categories[0].id : 1;
@@ -281,10 +364,11 @@ export default function LegalPoliciesPage() {
       metaDescription: '',
       isActive: true,
     });
-    setPolicyModalOpen(true);
+    setPolicyDrawerOpen(true);
   };
 
   const openEditPolicy = (policy: PolicyItem) => {
+    setPreviewPolicy(null);
     setEditingPolicy(policy);
     setPolicyForm({
       categoryId: policy.categoryId,
@@ -295,7 +379,7 @@ export default function LegalPoliciesPage() {
       metaDescription: policy.metaDescription || '',
       isActive: policy.isActive,
     });
-    setPolicyModalOpen(true);
+    setPolicyDrawerOpen(true);
   };
 
   const handleSavePolicy = async () => {
@@ -328,14 +412,16 @@ export default function LegalPoliciesPage() {
 
       if (res.ok) {
         toast.success(`Policy "${policyForm.title}" saved successfully!`);
-        setPolicyModalOpen(false);
+        setPolicyDrawerOpen(false);
         fetchData();
       } else {
         const json = await res.json().catch(() => ({}));
         toast.error(json.message || 'Failed to save policy');
       }
-    } catch (err: any) {
-      toast.error(`Network error: ${err.message}`);
+    } catch (err: unknown) {
+      toast.error(
+        `Network error: ${err instanceof Error ? err.message : 'Unknown error'}`
+      );
     } finally {
       setSubmitting(false);
     }
@@ -343,15 +429,20 @@ export default function LegalPoliciesPage() {
 
   const handleTogglePolicyStatus = async (policy: PolicyItem) => {
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/policies/${policy.id}`, {
-        method: 'PUT',
-        headers: authHeaders(),
-        body: JSON.stringify({ isActive: !policy.isActive }),
-      });
+      const res = await fetch(
+        `${API_BASE}/api/v1/admin/policies/${policy.id}`,
+        {
+          method: 'PUT',
+          headers: authHeaders(),
+          body: JSON.stringify({ isActive: !policy.isActive }),
+        }
+      );
       if (res.ok) {
         toast.success(`Policy "${policy.title}" status updated!`);
         setPolicies((prev) =>
-          prev.map((p) => (p.id === policy.id ? { ...p, isActive: !p.isActive } : p))
+          prev.map((p) =>
+            p.id === policy.id ? { ...p, isActive: !p.isActive } : p
+          )
         );
       } else {
         toast.error('Failed to update status');
@@ -375,12 +466,22 @@ export default function LegalPoliciesPage() {
         const json = await res.json().catch(() => ({}));
         toast.error(json.message || 'Failed to delete policy');
       }
-    } catch (err: any) {
-      toast.error(`Error: ${err.message}`);
+    } catch (err: unknown) {
+      toast.error(
+        `Error: ${err instanceof Error ? err.message : 'Unknown error'}`
+      );
     }
   };
 
-  // Filtered Policies
+  const stats = useMemo(() => {
+    const activePolicies = policies.filter((p) => p.isActive).length;
+    return {
+      totalPolicies: policies.length,
+      activePolicies,
+      totalCategories: categories.length,
+    };
+  }, [policies, categories]);
+
   const filteredPolicies = policies.filter((p) => {
     const matchesSearch =
       p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -388,7 +489,8 @@ export default function LegalPoliciesPage() {
       (p.category?.name || '').toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesCategory =
-      selectedCategoryFilter === 'all' || String(p.categoryId) === selectedCategoryFilter;
+      selectedCategoryFilter === 'all' ||
+      String(p.categoryId) === selectedCategoryFilter;
 
     const matchesStatus =
       statusFilter === 'all' ||
@@ -398,339 +500,436 @@ export default function LegalPoliciesPage() {
     return matchesSearch && matchesCategory && matchesStatus;
   });
 
+  const policyColumns: ColumnDef<PolicyItem>[] = [
+    {
+      accessorKey: 'title',
+      header: 'Title & Slug',
+      cell: ({ row }) => (
+        <div>
+          <div className="font-semibold text-sm text-slate-900">{row.original.title}</div>
+          <div className="text-xs text-slate-500 font-mono">/{row.original.slug}</div>
+        </div>
+      ),
+    },
+    {
+      id: 'category',
+      header: 'Category',
+      accessorFn: (p) => (categories.find((c) => c.id === p.categoryId) || p.category)?.name || 'General',
+      cell: ({ getValue }) => (
+        <Badge variant="outline" className="text-xs bg-slate-100 border-slate-200 text-slate-700 font-medium rounded-full">
+          {String(getValue())}
+        </Badge>
+      ),
+    },
+    {
+      accessorKey: 'isActive',
+      header: 'Status',
+      meta: { align: 'center' },
+      cell: ({ row }) => (
+        <div className="flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
+          <Switch
+            checked={row.original.isActive}
+            onCheckedChange={() => handleTogglePolicyStatus(row.original)}
+            aria-label={`Toggle ${row.original.title}`}
+          />
+          <span className="text-xs text-slate-600">{row.original.isActive ? 'Active' : 'Inactive'}</span>
+        </div>
+      ),
+    },
+    {
+      id: 'updatedAt',
+      header: 'Last Updated',
+      accessorFn: (p) => (p.updatedAt ? new Date(p.updatedAt).getTime() : 0),
+      cell: ({ row }) => (
+        <span className="text-xs text-slate-500">
+          {row.original.updatedAt ? new Date(row.original.updatedAt).toLocaleDateString('en-IN') : 'Default'}
+        </span>
+      ),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      meta: { align: 'right' },
+      cell: ({ row }) => {
+        const p = row.original;
+        return (
+          <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setPreviewPolicy(p)}
+              title="Preview Policy"
+              className="h-8 w-8 p-0 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+            >
+              <Eye className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => openEditPolicy(p)}
+              title="Edit Policy"
+              className="h-8 w-8 p-0 rounded-lg text-[#0F766E] hover:bg-teal-50"
+            >
+              <Edit2 className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => handleDeletePolicy(p.id, p.title)}
+              title="Delete Policy"
+              className="h-8 w-8 p-0 rounded-lg text-rose-500 hover:text-rose-600 hover:bg-rose-50"
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        );
+      },
+    },
+  ];
+
+  const categoryColumns: ColumnDef<PolicyCategory>[] = [
+    {
+      accessorKey: 'sortOrder',
+      header: 'Order',
+      cell: ({ row }) => <span className="text-xs font-mono text-slate-500">#{row.original.sortOrder}</span>,
+    },
+    {
+      accessorKey: 'name',
+      header: 'Category Name & Slug',
+      cell: ({ row }) => (
+        <div>
+          <div className="font-semibold text-sm text-slate-900">{row.original.name}</div>
+          <div className="text-xs text-slate-500 font-mono">/{row.original.slug}</div>
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'description',
+      header: 'Description',
+      enableSorting: false,
+      meta: { className: 'max-w-xs truncate' },
+      cell: ({ row }) => <span className="text-xs text-slate-500">{row.original.description || '—'}</span>,
+    },
+    {
+      id: 'count',
+      header: 'Policies',
+      meta: { align: 'center' },
+      accessorFn: (cat) => policies.filter((p) => p.categoryId === cat.id).length,
+      cell: ({ getValue }) => {
+        const count = Number(getValue());
+        return (
+          <Badge
+            variant="secondary"
+            className="text-xs font-semibold bg-teal-50 text-[#0F766E] border border-teal-200/70 rounded-full"
+          >
+            {count} {count === 1 ? 'Policy' : 'Policies'}
+          </Badge>
+        );
+      },
+    },
+    {
+      accessorKey: 'isActive',
+      header: 'Status',
+      meta: { align: 'center' },
+      cell: ({ row }) => (
+        <div className="flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
+          <Switch
+            checked={row.original.isActive}
+            onCheckedChange={() => handleToggleCategoryStatus(row.original)}
+            aria-label={`Toggle ${row.original.name}`}
+          />
+          <span className="text-xs text-slate-600">{row.original.isActive ? 'Active' : 'Inactive'}</span>
+        </div>
+      ),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      meta: { align: 'right' },
+      cell: ({ row }) => (
+        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={`Edit ${row.original.name}`}
+            onClick={() => openEditCategory(row.original)}
+            className="h-8 w-8 p-0 rounded-lg text-[#0F766E] hover:bg-teal-50"
+          >
+            <Edit2 className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={`Delete ${row.original.name}`}
+            onClick={() => handleDeleteCategory(row.original.id, row.original.name)}
+            className="h-8 w-8 p-0 rounded-lg text-rose-500 hover:text-rose-600 hover:bg-rose-50"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <AdminLayout>
       <div className="space-y-6 pb-12">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-              <Shield className="h-6 w-6 text-teal-600" />
-              Policy & Category Management
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Configure, publish, and maintain official store policies with dynamic real-time synchronization.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={fetchData}
-              disabled={loading}
-              className="flex items-center gap-1.5"
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            {mainTab === 'policies' ? (
+        <PageHeader
+          titlePart1="Legal"
+          titlePart2="Policies"
+          badgeText="Compliance & Disclosures"
+          subtitle="Configure, publish, and maintain official store policies with real-time synchronization."
+          actions={
+            <div className="flex items-center gap-2.5">
               <Button
-                size="sm"
-                onClick={openCreatePolicy}
-                className="bg-teal-600 hover:bg-teal-700 text-white flex items-center gap-1.5"
+                type="button"
+                variant="outline"
+                onClick={fetchData}
+                disabled={loading}
+                className="rounded-full h-10 px-4 border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-[#0F766E] hover:border-[#0F766E]/40 text-xs font-semibold cursor-pointer gap-2"
               >
-                <Plus className="h-4 w-4" />
-                Add Policy
+                <RefreshCw
+                  className={cn(
+                    'h-3.5 w-3.5 text-[#0F766E]',
+                    loading && 'animate-spin'
+                  )}
+                />
+                Refresh
               </Button>
-            ) : (
-              <Button
-                size="sm"
-                onClick={openCreateCategory}
-                className="bg-teal-600 hover:bg-teal-700 text-white flex items-center gap-1.5"
-              >
-                <Plus className="h-4 w-4" />
-                Add Category
-              </Button>
-            )}
-          </div>
+              {mainTab === 'policies' ? (
+                <Button
+                  type="button"
+                  onClick={openCreatePolicy}
+                  className="rounded-full h-10 px-4 bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-semibold flex items-center gap-2 cursor-pointer shadow-sm shadow-[#0F766E]/20"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Policy
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={openCreateCategory}
+                  className="rounded-full h-10 px-4 bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-semibold flex items-center gap-2 cursor-pointer shadow-sm shadow-[#0F766E]/20"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Category
+                </Button>
+              )}
+            </div>
+          }
+        />
+
+        {/* 3-Card KPI Summary Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Card className="relative overflow-hidden border-[#0F766E]/25 rounded-2xl bg-gradient-to-br from-teal-50/60 via-white to-white shadow-sm">
+            <div className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-[#0F766E] via-[#14B8A6] to-[#2DD4BF]" />
+            <CardContent className="p-5 flex items-center justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                  Total Policies
+                </span>
+                <p className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1.5 tabular-nums">
+                  {stats.totalPolicies}
+                </p>
+              </div>
+              <div className="h-11 w-11 rounded-xl bg-[#0F766E] text-white flex items-center justify-center shrink-0">
+                <Shield className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-slate-200/80 rounded-2xl bg-white shadow-sm">
+            <CardContent className="p-5 flex items-center justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                  Published &amp; Active
+                </span>
+                <p className="text-2xl sm:text-3xl font-bold text-[#0F766E] mt-1.5 tabular-nums">
+                  {stats.activePolicies}
+                </p>
+              </div>
+              <div className="h-11 w-11 rounded-xl bg-teal-50 border border-teal-200/70 text-[#0F766E] flex items-center justify-center shrink-0">
+                <CheckCircle2 className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-slate-200/80 rounded-2xl bg-white shadow-sm">
+            <CardContent className="p-5 flex items-center justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                  Policy Categories
+                </span>
+                <p className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1.5 tabular-nums">
+                  {stats.totalCategories}
+                </p>
+              </div>
+              <div className="h-11 w-11 rounded-xl bg-teal-50 border border-teal-200/70 text-[#0F766E] flex items-center justify-center shrink-0">
+                <FolderTree className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
         {/* Navigation Tabs */}
         <Tabs
           value={mainTab}
           onValueChange={(val) => setMainTab(val as 'policies' | 'categories')}
-          className="space-y-6"
+          className="space-y-5"
         >
-          <TabsList className="grid grid-cols-2 max-w-md bg-muted/60 p-1">
-            <TabsTrigger value="policies" className="text-sm font-semibold flex items-center gap-2">
-              <FileText className="h-4 w-4" />
+          <TabsList className="bg-slate-100 p-1 border border-slate-200/80 rounded-xl h-auto w-fit">
+            <TabsTrigger
+              value="policies"
+              className="text-xs font-semibold flex items-center gap-2 rounded-lg px-4 py-2 data-[state=active]:bg-white data-[state=active]:text-[#0F766E] data-[state=active]:shadow-xs cursor-pointer"
+            >
+              <FileText className="h-3.5 w-3.5" />
               Policies ({policies.length})
             </TabsTrigger>
-            <TabsTrigger value="categories" className="text-sm font-semibold flex items-center gap-2">
-              <FolderTree className="h-4 w-4" />
+            <TabsTrigger
+              value="categories"
+              className="text-xs font-semibold flex items-center gap-2 rounded-lg px-4 py-2 data-[state=active]:bg-white data-[state=active]:text-[#0F766E] data-[state=active]:shadow-xs cursor-pointer"
+            >
+              <FolderTree className="h-3.5 w-3.5" />
               Categories ({categories.length})
             </TabsTrigger>
           </TabsList>
 
-          {/* =============================================================== */}
           {/* TAB 1: POLICIES */}
-          {/* =============================================================== */}
-          <TabsContent value="policies" className="space-y-4">
-            {/* Filter Bar */}
-            <Card className="border-border">
-              <CardContent className="p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
-                <div className="relative w-full md:w-80">
-                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search policies by title or slug..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-9 h-9 text-sm"
-                  />
-                </div>
-                <div className="flex items-center gap-3 w-full md:w-auto">
-                  <div className="w-48">
-                    <Select
-                      value={selectedCategoryFilter}
-                      onValueChange={(val) => setSelectedCategoryFilter(val || 'all')}
-                    >
-                      <SelectTrigger className="h-9 text-xs">
-                        <SelectValue placeholder="All Categories" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Categories</SelectItem>
-                        {categories.map((c) => (
-                          <SelectItem key={c.id} value={String(c.id)}>
-                            {c.name}
+          <TabsContent value="policies" className="space-y-4 mt-0">
+            <Card className="border-slate-200/80 rounded-2xl bg-white shadow-sm overflow-hidden">
+              <CardContent className="p-5 sm:p-6 space-y-5">
+                {/* Filter Bar */}
+                <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
+                  <div className="relative w-full md:w-80 group">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 group-focus-within:text-[#0F766E] transition-colors" />
+                    <Input
+                      placeholder="Search policies by title or slug..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="pl-10 h-10 text-sm rounded-xl bg-slate-50/70 border-slate-200 focus:border-[#0F766E]"
+                    />
+                  </div>
+                  <div className="flex items-center gap-3 w-full md:w-auto">
+                    <div className="flex-1 md:w-48">
+                      <Select
+                        value={selectedCategoryFilter}
+                        onValueChange={(val) =>
+                          setSelectedCategoryFilter(val || 'all')
+                        }
+                      >
+                        <SelectTrigger className="h-10 text-xs rounded-xl border-slate-200 bg-white">
+                          <SelectValue placeholder="All Categories" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Categories</SelectItem>
+                          {categories.map((c) => (
+                            <SelectItem key={c.id} value={String(c.id)}>
+                              {c.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex-1 md:w-36">
+                      <Select
+                        value={statusFilter}
+                        onValueChange={(val) => setStatusFilter(val || 'all')}
+                      >
+                        <SelectTrigger className="h-10 text-xs rounded-xl border-slate-200 bg-white">
+                          <SelectValue placeholder="All Status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Status</SelectItem>
+                          <SelectItem value="active">Active Only</SelectItem>
+                          <SelectItem value="inactive">
+                            Inactive Only
                           </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="w-36">
-                    <Select
-                      value={statusFilter}
-                      onValueChange={(val) => setStatusFilter(val || 'all')}
-                    >
-                      <SelectTrigger className="h-9 text-xs">
-                        <SelectValue placeholder="All Status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Status</SelectItem>
-                        <SelectItem value="active">Active Only</SelectItem>
-                        <SelectItem value="inactive">Inactive Only</SelectItem>
-                      </SelectContent>
-                    </Select>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
 
-            {/* Policies Table */}
-            <Card className="border-border shadow-sm">
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="font-bold text-xs">TITLE & SLUG</TableHead>
-                      <TableHead className="font-bold text-xs">CATEGORY</TableHead>
-                      <TableHead className="font-bold text-xs text-center">STATUS</TableHead>
-                      <TableHead className="font-bold text-xs">LAST UPDATED</TableHead>
-                      <TableHead className="font-bold text-xs text-right">ACTIONS</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {loading ? (
-                      <TableRow>
-                        <TableCell colSpan={5} className="text-center py-10 text-muted-foreground">
-                          <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2 text-teal-600" />
-                          Loading policies...
-                        </TableCell>
-                      </TableRow>
-                    ) : filteredPolicies.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">
-                          <FileText className="h-10 w-10 mx-auto mb-2 text-muted-foreground/50" />
-                          <p className="font-medium text-sm">No policies found matching your filter</p>
+                {/* Policies Table */}
+                <div className="border border-slate-200/80 rounded-xl overflow-hidden bg-white">
+                  <div className="admin-table-scroll overflow-x-auto">
+                    <DataTable
+                      columns={policyColumns}
+                      data={filteredPolicies}
+                      loading={loading}
+                      pageSize={10}
+                      noun="policies"
+                      getRowId={(p) => String(p.id)}
+                      onRowClick={setPreviewPolicy}
+                      empty={
+                        <div>
+                          <FileText className="h-9 w-9 mx-auto mb-2 text-slate-300" />
+                          <p className="font-semibold text-sm text-slate-700">No policies found matching your filter</p>
                           <Button
+                            type="button"
                             variant="outline"
                             size="sm"
                             onClick={openCreatePolicy}
-                            className="mt-3 text-xs"
+                            className="mt-3 text-xs rounded-xl border-slate-200"
                           >
                             Create First Policy
                           </Button>
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      filteredPolicies.map((p) => {
-                        const cat = categories.find((c) => c.id === p.categoryId) || p.category;
-                        return (
-                          <TableRow key={p.id}>
-                            <TableCell>
-                              <div className="font-semibold text-sm text-foreground">{p.title}</div>
-                              <div className="text-xs text-muted-foreground font-mono">/{p.slug}</div>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="outline" className="text-xs bg-muted/40 font-medium">
-                                {cat?.name || 'General'}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <div className="flex items-center justify-center gap-2">
-                                <Switch
-                                  checked={p.isActive}
-                                  onCheckedChange={() => handleTogglePolicyStatus(p)}
-                                />
-                                <span className="text-xs text-muted-foreground">
-                                  {p.isActive ? 'Active' : 'Inactive'}
-                                </span>
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-xs text-muted-foreground">
-                              {p.updatedAt ? new Date(p.updatedAt).toLocaleDateString('en-IN') : 'Default'}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <div className="flex items-center justify-end gap-1.5">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setPreviewPolicy(p)}
-                                  title="Preview Policy"
-                                  className="h-8 w-8 p-0"
-                                >
-                                  <Eye className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => openEditPolicy(p)}
-                                  title="Edit Policy"
-                                  className="h-8 w-8 p-0"
-                                >
-                                  <Edit2 className="h-4 w-4 text-teal-600 hover:text-teal-700" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleDeletePolicy(p.id, p.title)}
-                                  title="Delete Policy"
-                                  className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })
-                    )}
-                  </TableBody>
-                </Table>
+                        </div>
+                      }
+                    />
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
 
-          {/* =============================================================== */}
           {/* TAB 2: POLICY CATEGORIES */}
-          {/* =============================================================== */}
-          <TabsContent value="categories" className="space-y-4">
-            <Card className="border-border shadow-sm">
+          <TabsContent value="categories" className="space-y-4 mt-0">
+            <Card className="border-slate-200/80 rounded-2xl bg-white shadow-sm overflow-hidden">
               <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="font-bold text-xs">ORDER</TableHead>
-                      <TableHead className="font-bold text-xs">CATEGORY NAME & SLUG</TableHead>
-                      <TableHead className="font-bold text-xs">DESCRIPTION</TableHead>
-                      <TableHead className="font-bold text-xs text-center">POLICIES</TableHead>
-                      <TableHead className="font-bold text-xs text-center">STATUS</TableHead>
-                      <TableHead className="font-bold text-xs text-right">ACTIONS</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {loading ? (
-                      <TableRow>
-                        <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
-                          <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2 text-teal-600" />
-                          Loading categories...
-                        </TableCell>
-                      </TableRow>
-                    ) : categories.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
-                          No policy categories created yet.
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      categories.map((cat) => {
-                        const count = policies.filter((p) => p.categoryId === cat.id).length;
-                        return (
-                          <TableRow key={cat.id}>
-                            <TableCell className="text-xs font-mono text-muted-foreground">
-                              {cat.sortOrder}
-                            </TableCell>
-                            <TableCell>
-                              <div className="font-semibold text-sm text-foreground">{cat.name}</div>
-                              <div className="text-xs text-muted-foreground font-mono">/{cat.slug}</div>
-                            </TableCell>
-                            <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
-                              {cat.description || '—'}
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <Badge variant="secondary" className="text-xs font-semibold">
-                                {count} {count === 1 ? 'Policy' : 'Policies'}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <div className="flex items-center justify-center gap-2">
-                                <Switch
-                                  checked={cat.isActive}
-                                  onCheckedChange={() => handleToggleCategoryStatus(cat)}
-                                />
-                                <span className="text-xs text-muted-foreground">
-                                  {cat.isActive ? 'Active' : 'Inactive'}
-                                </span>
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <div className="flex items-center justify-end gap-1.5">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => openEditCategory(cat)}
-                                  className="h-8 w-8 p-0"
-                                >
-                                  <Edit2 className="h-4 w-4 text-teal-600 hover:text-teal-700" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleDeleteCategory(cat.id, cat.name)}
-                                  className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })
-                    )}
-                  </TableBody>
-                </Table>
+                <div className="admin-table-scroll overflow-x-auto">
+                  <DataTable
+                    columns={categoryColumns}
+                    data={categories}
+                    loading={loading}
+                    pageSize={false}
+                    getRowId={(c) => String(c.id)}
+                    initialSorting={[{ id: 'sortOrder', desc: false }]}
+                    onRowClick={openEditCategory}
+                    empty="No policy categories created yet."
+                  />
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
 
-        {/* =============================================================== */}
-        {/* MODAL: CREATE / EDIT CATEGORY */}
-        {/* =============================================================== */}
-        <Dialog open={categoryModalOpen} onOpenChange={setCategoryModalOpen}>
-          <DialogContent className="sm:max-w-[480px]">
-            <DialogHeader>
-              <DialogTitle className="text-lg font-bold">
-                {editingCategory ? 'Edit Policy Category' : 'Add Policy Category'}
-              </DialogTitle>
-              <DialogDescription className="text-xs">
+        {/* RIGHT-SIDE DRAWER: CREATE / EDIT CATEGORY */}
+        <Sheet open={categoryDrawerOpen} onOpenChange={setCategoryDrawerOpen}>
+          <SheetContent
+            side="right"
+            className="w-full sm:max-w-[460px] p-0 overflow-hidden flex flex-col h-full bg-white border-l border-slate-200"
+          >
+            <SheetHeader className="p-6 border-b border-slate-100">
+              <SheetTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                <FolderTree className="h-5 w-5 text-[#0F766E]" />
+                {editingCategory
+                  ? 'Edit Policy Category'
+                  : 'Add Policy Category'}
+              </SheetTitle>
+              <SheetDescription className="text-xs text-slate-500">
                 Categories group related compliance and legal policies together.
-              </DialogDescription>
-            </DialogHeader>
+              </SheetDescription>
+            </SheetHeader>
 
-            <div className="space-y-4 py-2">
-              <div>
-                <Label className="text-xs font-bold uppercase text-muted-foreground">
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase text-slate-500">
                   Category Name *
                 </Label>
                 <Input
@@ -741,46 +940,55 @@ export default function LegalPoliciesPage() {
                       ...prev,
                       name,
                       slug: !editingCategory
-                        ? name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+                        ? name
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, '-')
+                            .replace(/^-+|-+$/g, '')
                         : prev.slug,
                     }));
                   }}
                   placeholder="e.g. Terms & Conditions"
-                  className="mt-1"
+                  className="h-10 rounded-xl border-slate-200 focus:border-[#0F766E]"
                 />
               </div>
 
-              <div>
-                <Label className="text-xs font-bold uppercase text-muted-foreground">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase text-slate-500">
                   Category Slug *
                 </Label>
                 <Input
                   value={categoryForm.slug}
                   onChange={(e) =>
-                    setCategoryForm((prev) => ({ ...prev, slug: e.target.value }))
+                    setCategoryForm((prev) => ({
+                      ...prev,
+                      slug: e.target.value,
+                    }))
                   }
                   placeholder="e.g. terms-and-conditions"
-                  className="mt-1 font-mono text-xs"
+                  className="h-10 rounded-xl border-slate-200 font-mono text-xs"
                 />
               </div>
 
-              <div>
-                <Label className="text-xs font-bold uppercase text-muted-foreground">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase text-slate-500">
                   Description
                 </Label>
                 <Input
                   value={categoryForm.description}
                   onChange={(e) =>
-                    setCategoryForm((prev) => ({ ...prev, description: e.target.value }))
+                    setCategoryForm((prev) => ({
+                      ...prev,
+                      description: e.target.value,
+                    }))
                   }
                   placeholder="Brief description of this legal category"
-                  className="mt-1 text-xs"
+                  className="h-10 rounded-xl border-slate-200 text-xs"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-xs font-bold uppercase text-muted-foreground">
+              <div className="grid grid-cols-2 gap-4 pt-1">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase text-slate-500">
                     Sort Order
                   </Label>
                   <Input
@@ -789,10 +997,10 @@ export default function LegalPoliciesPage() {
                     onChange={(e) =>
                       setCategoryForm((prev) => ({
                         ...prev,
-                        sortOrder: parseInt(e.target.value) || 0,
+                        sortOrder: parseInt(e.target.value, 10) || 0,
                       }))
                     }
-                    className="mt-1"
+                    className="h-10 rounded-xl border-slate-200"
                   />
                 </div>
 
@@ -801,10 +1009,13 @@ export default function LegalPoliciesPage() {
                     <Switch
                       checked={categoryForm.isActive}
                       onCheckedChange={(checked) =>
-                        setCategoryForm((prev) => ({ ...prev, isActive: checked }))
+                        setCategoryForm((prev) => ({
+                          ...prev,
+                          isActive: checked,
+                        }))
                       }
                     />
-                    <Label className="text-xs font-semibold cursor-pointer">
+                    <Label className="text-xs font-semibold text-slate-700 cursor-pointer">
                       {categoryForm.isActive ? 'Active' : 'Inactive'}
                     </Label>
                   </div>
@@ -812,62 +1023,73 @@ export default function LegalPoliciesPage() {
               </div>
             </div>
 
-            <DialogFooter>
+            <SheetFooter className="p-5 bg-slate-50 border-t border-slate-100 flex gap-2 justify-end">
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setCategoryModalOpen(false)}
+                onClick={() => setCategoryDrawerOpen(false)}
                 disabled={submitting}
+                className="rounded-xl border-slate-200 h-10 px-4"
               >
                 Cancel
               </Button>
               <Button
+                type="button"
                 size="sm"
                 onClick={handleSaveCategory}
                 disabled={submitting}
-                className="bg-teal-600 hover:bg-teal-700 text-white"
+                className="rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white h-10 px-5"
               >
                 {submitting ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> Saving...
+                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                    Saving...
                   </>
                 ) : (
                   <>
-                    <Save className="h-3.5 w-3.5 mr-1" /> Save Category
+                    <Save className="h-3.5 w-3.5 mr-1.5" />
+                    Save Category
                   </>
                 )}
               </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </SheetFooter>
+          </SheetContent>
+        </Sheet>
 
-        {/* =============================================================== */}
-        {/* MODAL: CREATE / EDIT POLICY */}
-        {/* =============================================================== */}
-        <Dialog open={policyModalOpen} onOpenChange={setPolicyModalOpen}>
-          <DialogContent className="sm:max-w-[720px] max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle className="text-lg font-bold">
+        {/* RIGHT-SIDE DRAWER: CREATE / EDIT POLICY */}
+        <Sheet open={policyDrawerOpen} onOpenChange={setPolicyDrawerOpen}>
+          <SheetContent
+            side="right"
+            className="w-full sm:max-w-2xl p-0 overflow-hidden flex flex-col h-full bg-white border-l border-slate-200"
+          >
+            <SheetHeader className="p-6 border-b border-slate-100">
+              <SheetTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                <Shield className="h-5 w-5 text-[#0F766E]" />
                 {editingPolicy ? 'Edit Policy' : 'Create New Policy'}
-              </DialogTitle>
-              <DialogDescription className="text-xs">
-                Write legal policies and disclosures published to Web and Customer Mobile App.
-              </DialogDescription>
-            </DialogHeader>
+              </SheetTitle>
+              <SheetDescription className="text-xs text-slate-500">
+                Write legal policies and disclosures published to Web and
+                Customer Mobile App.
+              </SheetDescription>
+            </SheetHeader>
 
-            <div className="space-y-4 py-2">
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-xs font-bold uppercase text-muted-foreground">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase text-slate-500">
                     Policy Category *
                   </Label>
                   <Select
                     value={String(policyForm.categoryId)}
                     onValueChange={(val) =>
-                      setPolicyForm((prev) => ({ ...prev, categoryId: Number(val) }))
+                      setPolicyForm((prev) => ({
+                        ...prev,
+                        categoryId: Number(val),
+                      }))
                     }
                   >
-                    <SelectTrigger className="mt-1 text-xs">
+                    <SelectTrigger className="h-10 rounded-xl border-slate-200 text-xs bg-white">
                       <SelectValue placeholder="Select Category" />
                     </SelectTrigger>
                     <SelectContent>
@@ -880,27 +1102,29 @@ export default function LegalPoliciesPage() {
                   </Select>
                 </div>
 
-                <div>
-                  <Label className="text-xs font-bold uppercase text-muted-foreground">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase text-slate-500">
                     Policy Status
                   </Label>
-                  <div className="flex items-center gap-2 mt-3">
+                  <div className="flex items-center gap-2.5 h-10">
                     <Switch
                       checked={policyForm.isActive}
                       onCheckedChange={(checked) =>
                         setPolicyForm((prev) => ({ ...prev, isActive: checked }))
                       }
                     />
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {policyForm.isActive ? 'Published & Active' : 'Draft / Hidden'}
+                    <span className="text-xs font-medium text-slate-600">
+                      {policyForm.isActive
+                        ? 'Published & Active'
+                        : 'Draft / Hidden'}
                     </span>
                   </div>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-xs font-bold uppercase text-muted-foreground">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase text-slate-500">
                     Policy Title *
                   </Label>
                   <Input
@@ -911,137 +1135,201 @@ export default function LegalPoliciesPage() {
                         ...prev,
                         title,
                         slug: !editingPolicy
-                          ? title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+                          ? title
+                              .toLowerCase()
+                              .replace(/[^a-z0-9]+/g, '-')
+                              .replace(/^-+|-+$/g, '')
                           : prev.slug,
                       }));
                     }}
                     placeholder="e.g. Privacy Policy"
-                    className="mt-1"
+                    className="h-10 rounded-xl border-slate-200 focus:border-[#0F766E]"
                   />
                 </div>
 
-                <div>
-                  <Label className="text-xs font-bold uppercase text-muted-foreground">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase text-slate-500">
                     URL Slug *
                   </Label>
                   <Input
                     value={policyForm.slug}
                     onChange={(e) =>
-                      setPolicyForm((prev) => ({ ...prev, slug: e.target.value }))
+                      setPolicyForm((prev) => ({
+                        ...prev,
+                        slug: e.target.value,
+                      }))
                     }
                     placeholder="e.g. privacy-policy"
-                    className="mt-1 font-mono text-xs"
+                    className="h-10 rounded-xl border-slate-200 font-mono text-xs"
                   />
                 </div>
               </div>
 
-              <div>
-                <Label className="text-xs font-bold uppercase text-muted-foreground">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase text-slate-500">
                   Policy Content (HTML / Clean text) *
                 </Label>
                 <Textarea
                   value={policyForm.content}
                   onChange={(e) =>
-                    setPolicyForm((prev) => ({ ...prev, content: e.target.value }))
+                    setPolicyForm((prev) => ({
+                      ...prev,
+                      content: e.target.value,
+                    }))
                   }
                   placeholder="<p>Enter legal policy content here...</p>"
-                  className="mt-1 min-h-[260px] font-mono text-xs leading-relaxed"
+                  className="min-h-[260px] rounded-xl border-slate-200 font-mono text-xs leading-relaxed focus:border-[#0F766E]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-xs font-bold uppercase text-muted-foreground">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase text-slate-500">
                     SEO Meta Title (Optional)
                   </Label>
                   <Input
                     value={policyForm.metaTitle}
                     onChange={(e) =>
-                      setPolicyForm((prev) => ({ ...prev, metaTitle: e.target.value }))
+                      setPolicyForm((prev) => ({
+                        ...prev,
+                        metaTitle: e.target.value,
+                      }))
                     }
                     placeholder="Privacy Policy | Fashion City India Ltd"
-                    className="mt-1 text-xs"
+                    className="h-10 rounded-xl border-slate-200 text-xs"
                   />
                 </div>
 
-                <div>
-                  <Label className="text-xs font-bold uppercase text-muted-foreground">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase text-slate-500">
                     SEO Meta Description (Optional)
                   </Label>
                   <Input
                     value={policyForm.metaDescription}
                     onChange={(e) =>
-                      setPolicyForm((prev) => ({ ...prev, metaDescription: e.target.value }))
+                      setPolicyForm((prev) => ({
+                        ...prev,
+                        metaDescription: e.target.value,
+                      }))
                     }
                     placeholder="Read about how Fashion City India Ltd protects your personal information..."
-                    className="mt-1 text-xs"
+                    className="h-10 rounded-xl border-slate-200 text-xs"
                   />
                 </div>
               </div>
             </div>
 
-            <DialogFooter>
+            <SheetFooter className="p-5 bg-slate-50 border-t border-slate-100 flex gap-2 justify-end">
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setPolicyModalOpen(false)}
+                onClick={() => setPolicyDrawerOpen(false)}
                 disabled={submitting}
+                className="rounded-xl border-slate-200 h-10 px-4"
               >
                 Cancel
               </Button>
               <Button
+                type="button"
                 size="sm"
                 onClick={handleSavePolicy}
                 disabled={submitting}
-                className="bg-teal-600 hover:bg-teal-700 text-white font-semibold"
+                className="rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold h-10 px-5"
               >
                 {submitting ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Saving...
+                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                    Saving...
                   </>
                 ) : (
                   <>
-                    <Save className="h-3.5 w-3.5 mr-1.5" /> Save & Publish Policy
+                    <Save className="h-3.5 w-3.5 mr-1.5" />
+                    Save &amp; Publish Policy
                   </>
                 )}
               </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </SheetFooter>
+          </SheetContent>
+        </Sheet>
 
-        {/* =============================================================== */}
-        {/* MODAL: PREVIEW POLICY */}
-        {/* =============================================================== */}
-        <Dialog open={!!previewPolicy} onOpenChange={() => setPreviewPolicy(null)}>
-          <DialogContent className="sm:max-w-[700px] max-h-[85vh] overflow-y-auto">
-            <DialogHeader>
-              <div className="flex items-center gap-2">
-                <Shield className="h-5 w-5 text-teal-600" />
-                <DialogTitle className="text-xl font-bold">{previewPolicy?.title}</DialogTitle>
+        {/* RIGHT-SIDE DRAWER: PREVIEW POLICY */}
+        <Sheet
+          open={!!previewPolicy}
+          onOpenChange={(open) => {
+            if (!open) setPreviewPolicy(null);
+          }}
+        >
+          <SheetContent
+            side="right"
+            className="w-full sm:max-w-2xl p-0 overflow-hidden flex flex-col h-full bg-white border-l border-slate-200"
+          >
+            <SheetHeader className="p-6 border-b border-slate-100">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="p-2 rounded-xl bg-teal-50 border border-teal-200/70 text-[#0F766E] shrink-0">
+                    <Shield className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <SheetTitle className="text-lg font-bold text-slate-900 truncate">
+                      {previewPolicy?.title}
+                    </SheetTitle>
+                    <SheetDescription className="text-xs font-mono text-slate-500">
+                      /{previewPolicy?.slug} •{' '}
+                      {previewPolicy?.category?.name || 'General'}
+                    </SheetDescription>
+                  </div>
+                </div>
+                {previewPolicy && (
+                  <Badge
+                    className={cn(
+                      'rounded-full border px-2.5 py-0.5 text-[11px] font-semibold shrink-0',
+                      previewPolicy.isActive
+                        ? 'bg-teal-50 text-[#0F766E] border-teal-200'
+                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                    )}
+                  >
+                    {previewPolicy.isActive ? 'Published' : 'Draft'}
+                  </Badge>
+                )}
               </div>
-              <DialogDescription className="text-xs font-mono">
-                Slug: /{previewPolicy?.slug} • Category: {previewPolicy?.category?.name || 'General'}
-              </DialogDescription>
-            </DialogHeader>
+            </SheetHeader>
 
-            <div className="mt-4 border rounded-lg p-5 bg-card text-card-foreground">
-              <div
-                className="prose prose-sm dark:prose-invert max-w-none text-xs leading-relaxed"
-                dangerouslySetInnerHTML={{ __html: previewPolicy?.content || '' }}
-              />
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="border border-slate-200/80 rounded-2xl p-5 bg-slate-50/40 text-slate-700">
+                <div
+                  className="prose prose-sm max-w-none text-xs leading-relaxed"
+                  dangerouslySetInnerHTML={{
+                    __html: previewPolicy?.content || '',
+                  }}
+                />
+              </div>
             </div>
 
-            <DialogFooter>
+            <SheetFooter className="p-5 bg-slate-50 border-t border-slate-100 flex gap-2 justify-end">
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => setPreviewPolicy(null)}
+                className="rounded-xl border-slate-200 h-10 px-4"
               >
                 Close Preview
               </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+              {previewPolicy && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => openEditPolicy(previewPolicy)}
+                  className="rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white h-10 px-5 flex items-center gap-1.5"
+                >
+                  <Edit2 className="h-3.5 w-3.5" />
+                  Edit Policy
+                </Button>
+              )}
+            </SheetFooter>
+          </SheetContent>
+        </Sheet>
       </div>
     </AdminLayout>
   );

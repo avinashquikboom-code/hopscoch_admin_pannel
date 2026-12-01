@@ -139,95 +139,35 @@
   --shadow-hover: 0 8px 24px -4px rgb(0 0 0 / 0.08), 0 4px 10px -2px rgb(0 0 0 / 0.04);
   --shadow-modal: 0 24px 48px -8px rgb(0 0 0 / 0.10), 0 8px 20px -4px rgb(0 0 0 / 0.05);
 
-  /* ── TYPOGRAPHY SCALE ───────────────────────────────────── */
-  --font-size-display:        48px;
-  --font-size-hero-title:     40px;
-  --font-size-page-title:     32px;
-  --font-size-section-title:  24px;
-  --font-size-card-title:     20px;
-  --font-size-product-name:   18px;
-  --font-size-body:           16px;
-  --font-size-button-text:    15px;
-  --font-size-secondary-text: 14px;
-  --font-size-sidebar:        14px;
-  --font-size-table-header:   13px;
-  --font-size-table-content:  14px;
-  --font-size-input-text:     14px;
-  --font-size-caption:        12px;
-  --font-size-badge:          11px;
+  /* ── TYPOGRAPHY SCALE & WEIGHTS ─────────────────────────── */
+  --font-weight-heading:       700;
+  --font-weight-section:       600;
+  --font-weight-product:       600;
+  --font-weight-body:          400;
+  --font-weight-button:        500;
+  --font-weight-price:         700;
+  --font-weight-table:         400;
+  --font-weight-table-head:    500;
+
+  --font-size-display:        clamp(2rem, 1.5rem + 2vw, 3rem);
+  --font-size-hero-title:     clamp(1.75rem, 1.4rem + 1.5vw, 2.5rem);
+  --font-size-page-title:     clamp(1.5rem, 1.25rem + 1vw, 2rem);
+  --font-size-section-title:  clamp(1.125rem, 1rem + 0.5vw, 1.5rem);
+  --font-size-card-title:     clamp(1.0625rem, 1rem + 0.25vw, 1.25rem);
+  --font-size-product-name:   clamp(0.9375rem, 0.9rem + 0.2vw, 1.125rem);
+  --font-size-body:           clamp(0.875rem, 0.85rem + 0.12vw, 1rem);
+  --font-size-button-text:    0.9375rem;
+  --font-size-secondary-text: 0.875rem;
+  --font-size-sidebar:        0.875rem;
+  --font-size-table-header:   0.8125rem;
+  --font-size-table-content:  0.875rem;
+  --font-size-input-text:     0.875rem;
+  --font-size-caption:        0.75rem;
+  --font-size-badge:          0.6875rem;
 
   --line-height-tight:   1.2;
   --line-height-normal:  1.5;
   --line-height-relaxed: 1.75;
-}
-
-/* ── DARK MODE ──────────────────────────────────────────────── */
-.dark {
-  --aura-primary:        #14B8A6;
-  --aura-primary-hover:  #0D9488;
-  --aura-primary-light:  #042f2e;
-  --aura-primary-border: #115E59;
-  --aura-primary-bg:     #022c2a;
-
-  --aura-bg:       #050505;
-  --aura-card:     #0a0a0a;
-  --aura-border:   #1E1E1E;
-  --aura-divider:  #262626;
-
-  --aura-text-heading:   #F1F5F9;
-  --aura-text-body:      #CBD5E1;
-  --aura-text-secondary: #64748B;
-  --aura-text-disabled:  #475569;
-
-  --background:         #040405;
-  --foreground:         #F3F3F5;
-  --card:               #09090B;
-  --card-foreground:    #F3F3F5;
-  --popover:            #09090B;
-  --popover-foreground: #F3F3F5;
-  --primary:            #14B8A6;
-  --primary-foreground: #000000;
-  --primary-light:      #2DD4BF;
-  --primary-dark:       #0F766E;
-  --secondary:          #18181B;
-  --secondary-foreground: #F3F3F5;
-  --muted:              #141416;
-  --muted-foreground:   #9A9A9F;
-  --accent:             #14B8A6;
-  --accent-foreground:  #000000;
-  --destructive:        #F43F5E;
-  --destructive-foreground: #FFFFFF;
-  --success:            #10B981;
-  --warning:            #F59E0B;
-  --info:               #14B8A6;
-  --border:             #18181C;
-  --input:              #18181C;
-  --ring:               #14B8A6;
-
-  --chart-1: #14B8A6;
-  --chart-2: #06B6D4;
-  --chart-3: #F59E0B;
-  --chart-4: #10B981;
-  --chart-5: #F43F5E;
-
-  --sidebar:                    #070708;
-  --sidebar-foreground:         #F3F3F5;
-  --sidebar-primary:            #14B8A6;
-  --sidebar-primary-foreground: #000000;
-  --sidebar-accent:             #141416;
-  --sidebar-accent-foreground:  #F3F3F5;
-  --sidebar-border:             #18181C;
-  --sidebar-ring:               #14B8A6;
-
-  --shadow-sm:    0 1px 2px 0 rgb(0 0 0 / 0.20);
-  --shadow:       0 2px 4px 0 rgb(0 0 0 / 0.25), 0 1px 2px -1px rgb(0 0 0 / 0.20);
-  --shadow-md:    0 4px 12px -2px rgb(0 0 0 / 0.30), 0 2px 6px -1px rgb(0 0 0 / 0.20);
-  --shadow-lg:    0 12px 24px -4px rgb(0 0 0 / 0.35), 0 4px 12px -2px rgb(0 0 0 / 0.25);
-  --shadow-xl:    0 24px 36px -8px rgb(0 0 0 / 0.40), 0 8px 18px -4px rgb(0 0 0 / 0.30);
-  --shadow-soft:  0 1px 3px 0 rgb(0 0 0 / 0.25), 0 1px 2px -1px rgb(0 0 0 / 0.20);
-  --shadow-card:  0 4px 12px -2px rgb(0 0 0 / 0.30), 0 2px 6px -1px rgb(0 0 0 / 0.20);
-  --shadow-hover: 0 8px 24px -4px rgb(0 0 0 / 0.40), 0 4px 10px -2px rgb(0 0 0 / 0.25);
-  --shadow-modal: 0 24px 48px -8px rgb(0 0 0 / 0.50), 0 8px 20px -4px rgb(0 0 0 / 0.35);
 }
 
 /* ── BASE LAYER ─────────────────────────────────────────────── */
@@ -237,18 +177,68 @@
   }
   body {
     @apply bg-background text-foreground;
+    overflow-x: clip;
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    font-size: var(--font-size-body);
+    font-weight: var(--font-weight-body);
+    line-height: var(--line-height-normal);
     font-feature-settings: "rlig" 1, "calt" 1;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
   html {
     @apply font-sans;
+    overflow-x: clip;
   }
   h1, h2, h3, h4, h5, h6 {
     @apply font-sans;
     color: var(--aura-text-heading);
     letter-spacing: -0.01em;
+    line-height: var(--line-height-tight);
   }
+  h1 {
+    font-weight: var(--font-weight-heading);
+  }
+  h2, h3, h4, h5, h6 {
+    font-weight: var(--font-weight-section);
+  }
+  button, [role="button"] {
+    font-weight: var(--font-weight-button);
+  }
+  table {
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    font-weight: var(--font-weight-table);
+  }
+  th {
+    font-weight: var(--font-weight-table-head);
+  }
+  td {
+    font-weight: var(--font-weight-table);
+  }
+}
+
+/* ── TYPOGRAPHY UTILITY CLASSES ─────────────────────────────── */
+.typo-page-heading {
+  font-family: var(--font-sans), sans-serif;
+  font-size: var(--font-size-page-title);
+  font-weight: var(--font-weight-heading);
+  line-height: var(--line-height-tight);
+}
+.typo-section-heading {
+  font-family: var(--font-sans), sans-serif;
+  font-size: var(--font-size-section-title);
+  font-weight: var(--font-weight-section);
+  line-height: var(--line-height-tight);
+}
+.typo-product-name {
+  font-family: var(--font-sans), sans-serif;
+  font-size: var(--font-size-product-name);
+  font-weight: var(--font-weight-product);
+}
+.typo-price {
+  font-family: var(--font-sans), sans-serif;
+  font-weight: var(--font-weight-price);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── GLASS UTILITIES ─────────────────────────────────────────── */

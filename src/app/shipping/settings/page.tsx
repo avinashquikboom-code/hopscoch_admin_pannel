@@ -1,20 +1,38 @@
 'use client';
 
 import { useState } from 'react';
-import { AdminLayout } from '@/components/layout/admin-layout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import { Separator } from '@/components/ui/separator';
-import { Badge } from '@/components/ui/badge';
-import { SlidersHorizontal, Truck, Clock, Zap } from 'lucide-react';
-import { PageHeader } from '@/components/layout/page-header';
+import { cn } from '@/lib/utils';
+import {
+  ShippingPage,
+  DataSourceNote,
+  Panel,
+  Field,
+  ToggleRow,
+  LButton,
+  inputClass,
+} from '@/components/shipping/shipping-ui';
+import { Truck, Clock, Zap, Bell, DollarSign } from '@/components/icons/fa-icons';
+
+type Settings = {
+  defaultCourier: string;
+  defaultDays: string;
+  autoAssign: boolean;
+  priorityMode: 'speed' | 'cost' | 'balanced';
+  cutoffTime: string;
+  enableTracking: boolean;
+  smsTracking: boolean;
+  emailTracking: boolean;
+  whatsappTracking: boolean;
+};
+
+const modes: { key: Settings['priorityMode']; label: string; desc: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { key: 'speed', label: 'Fastest', desc: 'Pick the quickest courier', icon: Zap },
+  { key: 'cost', label: 'Cheapest', desc: 'Pick the lowest rate', icon: DollarSign },
+  { key: 'balanced', label: 'Balanced', desc: 'Weigh speed and cost', icon: Truck },
+];
 
 export default function ShippingSettingsPage() {
-  const [saved, setSaved] = useState(false);
-  const [settings, setSettings] = useState({
+  const [settings, setSettings] = useState<Settings>({
     defaultCourier: 'Delhivery',
     defaultDays: '3',
     autoAssign: true,
@@ -26,127 +44,116 @@ export default function ShippingSettingsPage() {
     whatsappTracking: false,
   });
 
-  const update = (key: string, val: string | boolean) => setSettings(s => ({ ...s, [key]: val }));
+  const update = <K extends keyof Settings>(key: K, val: Settings[K]) => setSettings((s) => ({ ...s, [key]: val }));
 
-  const handleSave = () => { setSaved(true); setTimeout(() => setSaved(false), 2500); };
+  const notifications: { key: keyof Settings; label: string; desc: string }[] = [
+    { key: 'smsTracking', label: 'SMS', desc: 'Text message on each status change' },
+    { key: 'emailTracking', label: 'Email', desc: 'Email with the tracking link' },
+    { key: 'whatsappTracking', label: 'WhatsApp', desc: 'WhatsApp message with the tracking link' },
+  ];
 
   return (
-    <AdminLayout>
-      <div className="space-y-8 pb-12">
-        <PageHeader
-          titlePart1="Shipping"
-          titlePart2="Global Settings"
-          badgeText="Logistics Command Center"
-          subtitle="Configure default courier, tracking, and dispatch preferences."
+    <ShippingPage
+      title="Shipping"
+      accent="Settings"
+      subtitle="Defaults for couriers, dispatch times and customer tracking updates."
+      actions={
+        <span title="This screen isn't connected to the server yet">
+          <LButton disabled>Save settings</LButton>
+        </span>
+      }
+    >
+      <DataSourceNote kind="sample" />
 
-          actions={
-            <Button onClick={handleSave} className="rounded-md bg-primary text-white hover:bg-primary/95 shadow-sm shadow-[#14b8a6]/10 cursor-pointer">
-              {saved ? '✓ Saved!' : 'Save Settings'}
-            </Button>
-          }
-        />
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Courier Settings */}
-          <Card className="border-border/40 bg-card rounded-lg">
-            <CardHeader>
-              <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-md bg-[#14b8a6]/10 flex items-center justify-center">
-                  <Truck className="h-4.5 w-4.5 text-[#14b8a6]" />
-                </div>
-                <CardTitle className="text-sm font-bold">Default Courier Settings</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Default Courier</Label>
-                <select value={settings.defaultCourier} onChange={e => update('defaultCourier', e.target.value)}
-                  className="w-full h-10 rounded-md border border-border/60 bg-background px-3 text-sm focus:border-primary outline-none">
-                  {['Delhivery', 'Blue Dart', 'DTDC', 'XpressBees', 'Shadowfax'].map(c => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Default Delivery Days</Label>
-                <Input type="number" value={settings.defaultDays} onChange={e => update('defaultDays', e.target.value)} className="h-10 rounded-md" />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Order Cutoff Time</Label>
-                <Input type="time" value={settings.cutoffTime} onChange={e => update('cutoffTime', e.target.value)} className="h-10 rounded-md" />
-                <p className="text-[11px] text-muted-foreground">Orders before this time are dispatched same day.</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Priority Mode */}
-          <Card className="border-border/40 bg-card rounded-lg">
-            <CardHeader>
-              <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-md bg-amber-500/10 flex items-center justify-center">
-                  <Zap className="h-4.5 w-4.5 text-amber-500" />
-                </div>
-                <CardTitle className="text-sm font-bold">Auto-Assign & Priority</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="flex items-center justify-between p-3 rounded-md bg-muted/20">
-                <div>
-                  <p className="text-sm font-semibold text-foreground">Auto Assign Courier</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Automatically pick the best courier per zone.</p>
-                </div>
-                <Switch checked={settings.autoAssign} onCheckedChange={v => update('autoAssign', v)} />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-xs font-semibold">Shipping Priority Mode</Label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { key: 'speed', label: 'Speed', desc: 'Fastest' },
-                    { key: 'cost', label: 'Cost', desc: 'Cheapest' },
-                    { key: 'balanced', label: 'Balanced', desc: 'Best Mix' },
-                  ].map(m => (
-                    <button key={m.key} onClick={() => update('priorityMode', m.key)}
-                      className={`p-3 rounded-md border text-center transition-all text-xs ${settings.priorityMode === m.key ? 'border-primary bg-primary/5 text-primary font-bold' : 'border-border/60 text-muted-foreground hover:border-primary/40'}`}>
-                      <p className="font-bold">{m.label}</p>
-                      <p className="text-[10px] mt-0.5 opacity-70">{m.desc}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Tracking Notifications */}
-          <Card className="border-border/40 bg-card lg:col-span-2 rounded-lg">
-            <CardHeader>
-              <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-md bg-blue-500/10 flex items-center justify-center">
-                  <Clock className="h-4.5 w-4.5 text-blue-500" />
-                </div>
-                <CardTitle className="text-sm font-bold">Tracking & Notifications</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                {[
-                  { key: 'enableTracking', label: 'Enable Tracking', desc: 'Real-time tracking for all orders' },
-                  { key: 'smsTracking', label: 'SMS Notifications', desc: 'Send SMS updates to customers' },
-                  { key: 'emailTracking', label: 'Email Notifications', desc: 'Send email delivery updates' },
-                  { key: 'whatsappTracking', label: 'WhatsApp Updates', desc: 'Send WhatsApp tracking links' },
-                ].map(t => (
-                  <div key={t.key} className="flex items-start justify-between p-3 rounded-md bg-muted/20">
-                    <div>
-                      <p className="text-xs font-semibold text-foreground">{t.label}</p>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">{t.desc}</p>
-                    </div>
-                    <Switch checked={settings[t.key as keyof typeof settings] as boolean} onCheckedChange={v => update(t.key, v)} />
-                  </div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <Panel title="Dispatch defaults" description="Used when an order has no specific rule" icon={Truck}>
+          <div className="space-y-5">
+            <Field label="Default courier" htmlFor="courier">
+              <select
+                id="courier"
+                value={settings.defaultCourier}
+                onChange={(e) => update('defaultCourier', e.target.value)}
+                className={cn(inputClass, 'cursor-pointer')}
+              >
+                {['Delhivery', 'Blue Dart', 'DTDC', 'XpressBees', 'Shadowfax'].map((c) => (
+                  <option key={c}>{c}</option>
                 ))}
+              </select>
+            </Field>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Delivery days" htmlFor="days" hint="Shown to customers">
+                <input id="days" type="number" min="1" value={settings.defaultDays} onChange={(e) => update('defaultDays', e.target.value)} className={inputClass} />
+              </Field>
+              <Field label="Same-day cutoff" htmlFor="cutoff" hint="Orders before this ship today">
+                <input id="cutoff" type="time" value={settings.cutoffTime} onChange={(e) => update('cutoffTime', e.target.value)} className={inputClass} />
+              </Field>
+            </div>
+          </div>
+        </Panel>
+
+        <Panel title="Courier auto-assign" description="Let the system choose a courier per order" icon={Zap} delay={0.05}>
+          <div className="space-y-4">
+            <ToggleRow
+              label="Auto-assign courier"
+              description="Pick a courier automatically for each shipment"
+              checked={settings.autoAssign}
+              onChange={(v) => update('autoAssign', v)}
+            />
+            <fieldset disabled={!settings.autoAssign} className="disabled:opacity-50">
+              <legend className="mb-2 text-xs font-semibold text-foreground">Prefer</legend>
+              <div role="radiogroup" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {modes.map((m) => {
+                  const on = settings.priorityMode === m.key;
+                  return (
+                    <button
+                      key={m.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => update('priorityMode', m.key)}
+                      className={cn(
+                        'cursor-pointer rounded-xl border p-3 text-left transition-all disabled:cursor-not-allowed',
+                        on ? 'border-teal-700 bg-teal-500/5 ring-1 ring-teal-700' : 'border-border/70 hover:border-teal-600/40'
+                      )}
+                    >
+                      <m.icon className={cn('h-4 w-4', on ? 'text-teal-700 dark:text-teal-300' : 'text-muted-foreground')} />
+                      <p className="mt-2 text-sm font-semibold text-foreground">{m.label}</p>
+                      <p className="text-[11px] text-muted-foreground">{m.desc}</p>
+                    </button>
+                  );
+                })}
               </div>
-            </CardContent>
-          </Card>
-        </div>
+            </fieldset>
+          </div>
+        </Panel>
+
+        <Panel title="Customer tracking updates" description="How customers hear about their delivery" icon={Bell} className="lg:col-span-2" delay={0.1}>
+          <div className="space-y-4">
+            <ToggleRow
+              label="Order tracking"
+              description="Customers can follow their parcel in the app and on the website"
+              checked={settings.enableTracking}
+              onChange={(v) => update('enableTracking', v)}
+            />
+            <div className={cn('grid grid-cols-1 gap-3 md:grid-cols-3', !settings.enableTracking && 'pointer-events-none opacity-50')}>
+              {notifications.map((n) => (
+                <ToggleRow
+                  key={n.key}
+                  label={n.label}
+                  description={n.desc}
+                  checked={settings[n.key] as boolean}
+                  onChange={(v) => update(n.key, v as never)}
+                />
+              ))}
+            </div>
+            {!settings.enableTracking && (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Clock className="h-3 w-3" /> Turn on order tracking to send updates.
+              </p>
+            )}
+          </div>
+        </Panel>
       </div>
-    </AdminLayout>
+    </ShippingPage>
   );
 }

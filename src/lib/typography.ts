@@ -1,10 +1,14 @@
 /**
- * Typography System for FCI SELLER
- * Based on Google Fonts Inter
+ * Typography System for FCI SELLER Admin Panel
+ * Font family: Inter (--font-sans)
  */
 
 export const typography = {
-  // Font Weights
+  fonts: {
+    sans: 'var(--font-sans)',
+    heading: 'var(--font-sans)',
+  } as const,
+
   weights: {
     regular: 400,
     medium: 500,
@@ -12,31 +16,32 @@ export const typography = {
     bold: 700,
   } as const,
 
-  // Font Scale (in pixels)
   scale: {
-    display: "48px",
-    heroTitle: "40px",
-    pageTitle: "32px",
-    sectionTitle: "24px",
-    cardTitle: "20px",
-    productName: "18px",
-    body: "16px",
-    secondaryText: "14px",
-    caption: "12px",
-    buttonText: "16px",
-    sidebar: "14px",
-    tableHeader: "14px",
-    tableContent: "14px",
-    inputText: "14px",
-    badge: "12px",
+    display: 'var(--font-size-display)',
+    heroTitle: 'var(--font-size-hero-title)',
+    pageTitle: 'var(--font-size-page-title)',
+    sectionTitle: 'var(--font-size-section-title)',
+    cardTitle: 'var(--font-size-card-title)',
+    productName: 'var(--font-size-product-name)',
+    body: 'var(--font-size-body)',
+    secondaryText: 'var(--font-size-secondary-text)',
+    caption: 'var(--font-size-caption)',
+    buttonText: 'var(--font-size-button-text)',
+    sidebar: 'var(--font-size-sidebar)',
+    tableHeader: 'var(--font-size-table-header)',
+    tableContent: 'var(--font-size-table-content)',
+    inputText: 'var(--font-size-input-text)',
+    badge: 'var(--font-size-badge)',
   } as const,
 
-  // Font Weight Usage Rules
   usage: {
-    bold: ["revenue", "prices", "importantNumbers", "dashboardStatistics", "heroTitles"],
-    semibold: ["pageTitles", "productNames", "cardTitles", "buttons", "tableHeaders"],
-    medium: ["sidebar", "navigation", "labels", "menuItems"],
-    regular: ["descriptions", "paragraphs", "productDetails", "formInputs"],
+    pageHeadings: '600-700',
+    sectionHeadings: '600',
+    productNames: '500-600',
+    bodyText: '400',
+    buttons: '500-600',
+    prices: '600-700',
+    tables: 'Inter 400-500',
   } as const,
 } as const;
 

@@ -1,30 +1,35 @@
 'use client';
 
 import { useState } from 'react';
-import { AdminLayout } from '@/components/layout/admin-layout';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Search, Package, Truck, CheckCircle2, Clock, ArrowRight, MapPin } from 'lucide-react';
-import { PageHeader } from '@/components/layout/page-header';
+import { motion } from 'framer-motion';
+import { cn } from '@/lib/utils';
+import {
+  ShippingPage,
+  DataSourceNote,
+  Panel,
+  Pill,
+  SearchInput,
+  EmptyState,
+  type Tone,
+} from '@/components/shipping/shipping-ui';
+import { Package, Truck, CheckCircle2, MapPin, Radio } from '@/components/icons/fa-icons';
 
+// Example data — this screen is not connected to the tracking API yet.
 const timelines: Record<string, { status: string; time: string; desc: string; done: boolean }[]> = {
   'SHP-8821': [
-    { status: 'Order Placed', time: '02 Jul 2024, 10:30 AM', desc: 'Order confirmed and payment received.', done: true },
+    { status: 'Order placed', time: '02 Jul 2024, 10:30 AM', desc: 'Order confirmed and payment received.', done: true },
     { status: 'Packed', time: '02 Jul 2024, 2:15 PM', desc: 'Order packed and ready for pickup.', done: true },
-    { status: 'Picked Up', time: '02 Jul 2024, 6:45 PM', desc: 'Package picked up by Delhivery.', done: true },
-    { status: 'In Transit', time: '03 Jul 2024, 8:00 AM', desc: 'Package in transit — Mumbai hub.', done: true },
-    { status: 'Out for Delivery', time: '03 Jul 2024, 9:30 AM', desc: 'Out for delivery in Andheri West.', done: true },
+    { status: 'Picked up', time: '02 Jul 2024, 6:45 PM', desc: 'Package picked up by Delhivery.', done: true },
+    { status: 'In transit', time: '03 Jul 2024, 8:00 AM', desc: 'Package in transit — Mumbai hub.', done: true },
+    { status: 'Out for delivery', time: '03 Jul 2024, 9:30 AM', desc: 'Out for delivery in Andheri West.', done: true },
     { status: 'Delivered', time: '03 Jul 2024, 12:15 PM', desc: 'Package delivered. Signed by Priya Sharma.', done: true },
   ],
   'SHP-8820': [
-    { status: 'Order Placed', time: '02 Jul 2024, 11:00 AM', desc: 'Order confirmed.', done: true },
+    { status: 'Order placed', time: '02 Jul 2024, 11:00 AM', desc: 'Order confirmed.', done: true },
     { status: 'Packed', time: '02 Jul 2024, 3:00 PM', desc: 'Order packed.', done: true },
-    { status: 'Picked Up', time: '03 Jul 2024, 9:00 AM', desc: 'Package picked up by Blue Dart.', done: true },
-    { status: 'In Transit', time: '03 Jul 2024, 11:00 AM', desc: 'In transit to Delhi.', done: true },
-    { status: 'Out for Delivery', time: '—', desc: 'Pending', done: false },
+    { status: 'Picked up', time: '03 Jul 2024, 9:00 AM', desc: 'Package picked up by Blue Dart.', done: true },
+    { status: 'In transit', time: '03 Jul 2024, 11:00 AM', desc: 'In transit to Delhi.', done: true },
+    { status: 'Out for delivery', time: '—', desc: 'Pending', done: false },
     { status: 'Delivered', time: '—', desc: 'Pending', done: false },
   ],
 };
@@ -34,90 +39,134 @@ const shipments = [
   { id: 'SHP-8820', awb: '0987654321', courier: 'Blue Dart', order: '#ORD-4420', status: 'Shipped', customer: 'Aditya Mehta', city: 'Delhi' },
 ];
 
-const statusStyles: Record<string, string> = {
-  Delivered: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  Shipped:   'bg-blue-500/10 text-blue-600 dark:text-blue-400',
-  'In Transit': 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
-};
+const statusTone: Record<string, Tone> = { Delivered: 'teal', Shipped: 'cyan', 'In Transit': 'cyan' };
 
 export default function TrackingPage() {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string | null>('SHP-8821');
 
+  const q = search.trim().toLowerCase();
+  const list = shipments.filter(
+    (s) =>
+      !q ||
+      s.id.toLowerCase().includes(q) ||
+      s.awb.includes(q) ||
+      s.order.toLowerCase().includes(q) ||
+      s.customer.toLowerCase().includes(q)
+  );
+  const current = shipments.find((s) => s.id === selected);
   const timeline = selected ? timelines[selected] ?? [] : [];
+  const doneCount = timeline.filter((t) => t.done).length;
+  const progress = timeline.length ? (doneCount / timeline.length) * 100 : 0;
 
   return (
-    <AdminLayout>
-      <div className="space-y-8 pb-12">
-        <PageHeader
-          titlePart1="Shipping"
-          titlePart2="Tracking"
-          badgeText="Logistics Command Center"
-          subtitle="Track shipments and view live delivery timelines."
+    <ShippingPage title="Shipment" accent="Tracking" subtitle="Find a shipment and follow its delivery timeline.">
+      <DataSourceNote kind="sample" />
 
-        />
-
-        {/* Search Bar */}
-        <div className="relative max-w-md group">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" />
-          <Input placeholder="Search tracking number or AWB..." value={search} onChange={e => setSearch(e.target.value)} className="pl-11 h-11 rounded-md border-border/60" />
-          <Button className="absolute right-1.5 top-1.5 h-8 px-4 rounded-md text-xs bg-primary text-white hover:bg-primary/95">Track</Button>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Shipment List */}
-          <div className="space-y-3">
-            {shipments.map((s) => (
-              <Card key={s.id}
-                onClick={() => setSelected(s.id)}
-                className={`border-border/40 bg-card rounded-lg cursor-pointer transition-all hover:border-primary/40 ${selected === s.id ? 'border-primary/60 shadow-sm shadow-primary/10' : ''}`}>
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between mb-2">
-                    <p className="font-mono font-bold text-sm text-[#14b8a6]">{s.id}</p>
-                    <Badge className={`text-[10px] rounded-full px-2.5 border-transparent font-semibold ${statusStyles[s.status] ?? 'bg-muted text-muted-foreground'}`}>{s.status}</Badge>
-                  </div>
-                  <p className="text-xs text-foreground font-semibold">{s.customer}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1"><MapPin className="h-3 w-3" />{s.city}</p>
-                  <div className="flex items-center gap-2 mt-2 text-[11px] text-muted-foreground">
-                    <Truck className="h-3 w-3" />{s.courier}
-                    <span className="ml-auto font-mono">{s.awb}</span>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
-          {/* Timeline */}
-          <Card className="lg:col-span-2 border-border/40 bg-card rounded-lg">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <Package className="h-4 w-4 text-primary" />
-                {selected ? `Tracking Timeline — ${selected}` : 'Select a shipment'}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-5">
-              {timeline.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-10">No tracking data available.</p>
-              ) : (
-                <ol className="relative border-l border-border/40 space-y-6 ml-3">
-                  {timeline.map((t, i) => (
-                    <li key={i} className="ml-5">
-                      <span className={`absolute -left-[9px] flex h-4 w-4 items-center justify-center rounded-full border-2 ${t.done ? 'bg-[#14b8a6] border-[#14b8a6]' : 'bg-background border-border/50'}`}>
-                        {t.done && <CheckCircle2 className="h-2.5 w-2.5 text-black" />}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <Panel
+          title="Shipments"
+          icon={Radio}
+          flush
+          className="lg:col-span-4"
+          actions={<SearchInput value={search} onChange={setSearch} placeholder="ID, AWB, order, customer…" className="sm:w-full" />}
+        >
+          {list.length === 0 ? (
+            <EmptyState icon={Package} title="No matching shipments" />
+          ) : (
+            <ul className="divide-y divide-border/50">
+              {list.map((s) => (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(s.id)}
+                    aria-current={selected === s.id}
+                    className={cn(
+                      'w-full cursor-pointer px-5 py-3.5 text-left transition-colors hover:bg-muted/40',
+                      selected === s.id && 'bg-teal-500/5 shadow-[inset_3px_0_0_0_#0F766E]'
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-sm font-semibold text-foreground">{s.id}</span>
+                      <Pill tone={statusTone[s.status] ?? 'slate'}>{s.status}</Pill>
+                    </div>
+                    <p className="mt-1 text-sm text-foreground">{s.customer}</p>
+                    <div className="mt-1 flex items-center gap-3 text-[11px] text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <MapPin className="h-3 w-3" />
+                        {s.city}
                       </span>
-                      <div>
-                        <p className={`text-sm font-bold ${t.done ? 'text-foreground' : 'text-muted-foreground/50'}`}>{t.status}</p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">{t.time}</p>
-                        <p className={`text-xs mt-1 ${t.done ? 'text-muted-foreground' : 'text-muted-foreground/40'}`}>{t.desc}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                      <span className="flex items-center gap-1">
+                        <Truck className="h-3 w-3" />
+                        {s.courier}
+                      </span>
+                      <span className="ml-auto font-mono">{s.awb}</span>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel
+          title={current ? `${current.id} · ${current.order}` : 'Select a shipment'}
+          description={current ? `${current.courier} · AWB ${current.awb}` : undefined}
+          icon={Package}
+          className="lg:col-span-8"
+          delay={0.05}
+        >
+          {timeline.length === 0 ? (
+            <EmptyState icon={Package} title="No tracking data available" />
+          ) : (
+            <>
+              <div className="mb-6">
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="font-medium text-foreground">{timeline[doneCount - 1]?.status ?? 'Not started'}</span>
+                  <span className="tabular-nums text-muted-foreground">
+                    {doneCount} of {timeline.length} steps
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                  <motion.div
+                    key={selected}
+                    initial={{ width: 0 }}
+                    animate={{ width: `${progress}%` }}
+                    transition={{ duration: 0.8, ease: 'easeOut' }}
+                    className="h-full rounded-full bg-teal-600"
+                  />
+                </div>
+              </div>
+
+              <ol className="relative ml-2 space-y-5 border-l border-border pl-6">
+                {timeline.map((t, i) => (
+                  <motion.li
+                    key={`${selected}-${i}`}
+                    initial={{ opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: i * 0.06 }}
+                    className="relative"
+                  >
+                    <span
+                      className={cn(
+                        'absolute -left-[33px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2',
+                        t.done ? 'border-teal-600 bg-teal-600' : 'border-border bg-card'
+                      )}
+                    >
+                      {t.done && <CheckCircle2 className="h-2.5 w-2.5 text-white" />}
+                    </span>
+                    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between">
+                      <p className={cn('text-sm font-semibold', t.done ? 'text-foreground' : 'text-muted-foreground')}>{t.status}</p>
+                      <p className="text-[11px] tabular-nums text-muted-foreground">{t.time}</p>
+                    </div>
+                    <p className={cn('mt-0.5 text-xs', t.done ? 'text-muted-foreground' : 'text-muted-foreground/60')}>{t.desc}</p>
+                  </motion.li>
+                ))}
+              </ol>
+            </>
+          )}
+        </Panel>
       </div>
-    </AdminLayout>
+    </ShippingPage>
   );
 }

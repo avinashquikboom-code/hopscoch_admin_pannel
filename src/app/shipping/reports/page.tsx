@@ -1,16 +1,21 @@
 'use client';
 
-import { AdminLayout } from '@/components/layout/admin-layout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Download, FileSpreadsheet, FileText } from 'lucide-react';
-import { PageHeader } from '@/components/layout/page-header';
+import { DataTable, type ColumnDef } from '@/components/ui/data-table';
+import { motion } from 'framer-motion';
 import {
-  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  LineChart, Line, Legend,
-} from 'recharts';
+  ShippingPage,
+  DataSourceNote,
+  StatGrid,
+  StatTile,
+  Panel,
+  Pill,
+  LButton,
+} from '@/components/shipping/shipping-ui';
+import { Download, FileSpreadsheet, FileText, Truck, CheckCircle2, RotateCcw, Clock, BarChart2 } from '@/components/icons/fa-icons';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, AreaChart, Area } from 'recharts';
 
+// Example data — this report is not connected to the server yet.
+const avgDaysByMonth = [2.9, 2.7, 3.1, 2.8, 2.5, 2.4];
 const monthlyData = [
   { month: 'Jan', shipped: 1820, delivered: 1690, returned: 78 },
   { month: 'Feb', shipped: 2100, delivered: 1980, returned: 62 },
@@ -18,7 +23,7 @@ const monthlyData = [
   { month: 'Apr', shipped: 2340, delivered: 2200, returned: 91 },
   { month: 'May', shipped: 2780, delivered: 2620, returned: 105 },
   { month: 'Jun', shipped: 3120, delivered: 2950, returned: 118 },
-];
+].map((m, i) => ({ ...m, avgDays: avgDaysByMonth[i] }));
 
 const courierPerf = [
   { name: 'Delhivery', delivered: 94, rto: 3.1, avgDays: 2.8 },
@@ -28,134 +33,152 @@ const courierPerf = [
   { name: 'Shadowfax', delivered: 88, rto: 6.1, avgDays: 3.1 },
 ];
 
+type CourierRow = (typeof courierPerf)[number];
+
+const courierColumns: ColumnDef<CourierRow>[] = [
+  { accessorKey: 'name', header: 'Courier', cell: ({ row }) => <span className="font-medium text-foreground">{row.original.name}</span> },
+  {
+    accessorKey: 'delivered',
+    header: 'Delivery rate',
+    cell: ({ row }) => (
+      <div className="flex items-center gap-2">
+        <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted">
+          <motion.div
+            initial={{ width: 0 }}
+            animate={{ width: `${row.original.delivered}%` }}
+            transition={{ duration: 0.7, delay: 0.2 }}
+            className="h-full rounded-full bg-teal-600"
+          />
+        </div>
+        <span className="text-xs font-semibold tabular-nums text-foreground">{row.original.delivered}%</span>
+      </div>
+    ),
+  },
+  {
+    accessorKey: 'rto',
+    header: 'RTO',
+    cell: ({ row }) => <Pill tone={row.original.rto < 4 ? 'teal' : 'rose'}>{row.original.rto}%</Pill>,
+  },
+  {
+    accessorKey: 'avgDays',
+    header: 'Avg. days',
+    meta: { align: 'right' },
+    cell: ({ row }) => <span className="tabular-nums text-muted-foreground">{row.original.avgDays}</span>,
+  },
+];
+
+const tooltipStyle = { backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '0.75rem', fontSize: '12px' };
+
+function download(content: string, mime: string, filename: string) {
+  const link = document.createElement('a');
+  link.setAttribute('href', encodeURI(`data:${mime};charset=utf-8,${content}`));
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
 export default function ShippingReportsPage() {
-  const downloadCSV = () => {
-    const headers = ['Month', 'Shipped', 'Delivered', 'Returned'];
-    const rows = monthlyData.map(d => [d.month, d.shipped, d.delivered, d.returned]);
-    const csvContent = "data:text/csv;charset=utf-8," 
-      + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", "shipping_monthly_report.csv");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
+  const headers = ['Month', 'Shipped', 'Delivered', 'Returned'];
+  const rows = monthlyData.map((d) => [d.month, d.shipped, d.delivered, d.returned]);
+  const downloadCSV = () =>
+    download([headers.join(','), ...rows.map((e) => e.join(','))].join('\n'), 'text/csv', 'shipping_monthly_report.csv');
+  const downloadExcel = () =>
+    download([headers.join('\t'), ...rows.map((e) => e.join('\t'))].join('\n'), 'text/xls', 'shipping_monthly_report.xls');
 
-  const downloadExcel = () => {
-    const headers = ['Month', 'Shipped', 'Delivered', 'Returned'];
-    const rows = monthlyData.map(d => [d.month, d.shipped, d.delivered, d.returned]);
-    const tsvContent = "data:text/xls;charset=utf-8," 
-      + [headers.join('\t'), ...rows.map(e => e.join('\t'))].join('\n');
-    const encodedUri = encodeURI(tsvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", "shipping_monthly_report.xls");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  const downloadPDF = () => {
-    window.print();
-  };
+  const shipped = monthlyData.reduce((s, m) => s + m.shipped, 0);
+  const delivered = monthlyData.reduce((s, m) => s + m.delivered, 0);
+  const returned = monthlyData.reduce((s, m) => s + m.returned, 0);
+  const latest = monthlyData[monthlyData.length - 1];
+  const prev = monthlyData[monthlyData.length - 2];
+  const growth = prev ? Math.round(((latest.shipped - prev.shipped) / prev.shipped) * 100) : 0;
 
   return (
-    <AdminLayout>
-      <div className="space-y-8 pb-12">
-        <PageHeader
-          titlePart1="Shipping"
-          titlePart2="Reports"
-          badgeText="Logistics Command Center"
-          subtitle="Analyze delivery performance, courier efficiency, and return rates."
-          actions={
-            <div className="flex gap-2">
-              <Button onClick={downloadCSV} variant="outline" className="rounded-md gap-2 text-xs border-border/60 cursor-pointer">
-                <FileText className="h-3.5 w-3.5" /> CSV
-              </Button>
-              <Button onClick={downloadExcel} variant="outline" className="rounded-md gap-2 text-xs border-border/60 cursor-pointer">
-                <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
-              </Button>
-              <Button onClick={downloadPDF} className="rounded-md gap-2 text-xs bg-primary text-white hover:bg-primary/95 shadow-sm shadow-[#14b8a6]/10 cursor-pointer">
-                <Download className="h-3.5 w-3.5" /> PDF
-              </Button>
-            </div>
-          }
-        />
+    <ShippingPage
+      title="Shipping"
+      accent="Reports"
+      subtitle="Delivery volume, speed and returns over the last six months."
+      actions={
+        <>
+          <LButton variant="secondary" onClick={downloadCSV}>
+            <FileText className="h-3.5 w-3.5" /> CSV
+          </LButton>
+          <LButton variant="secondary" onClick={downloadExcel}>
+            <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
+          </LButton>
+          <LButton onClick={() => window.print()}>
+            <Download className="h-3.5 w-3.5" /> Print / PDF
+          </LButton>
+        </>
+      }
+    >
+      <DataSourceNote kind="sample" />
 
-        {/* Monthly Chart */}
-        <Card className="border-border/40 bg-card rounded-lg">
-          <CardHeader><CardTitle className="text-sm font-bold">Monthly Shipment Overview</CardTitle></CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={monthlyData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" strokeOpacity={0.4} />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 6, fontSize: 12 }} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="shipped" name="Shipped" fill="#14b8a6" radius={[3, 3, 0, 0]} />
-                <Bar dataKey="delivered" name="Delivered" fill="#2dd4bf" radius={[3, 3, 0, 0]} />
-                <Bar dataKey="returned" name="Returned" fill="#f43f5e" radius={[3, 3, 0, 0]} />
+      <StatGrid>
+        <StatTile label="Shipped" value={shipped.toLocaleString()} sub={`${growth >= 0 ? '+' : ''}${growth}% last month`} icon={Truck} tone="slate" />
+        <StatTile label="Delivered" value={`${((delivered / shipped) * 100).toFixed(1)}%`} sub={`${delivered.toLocaleString()} parcels`} icon={CheckCircle2} tone="teal" delay={0.05} />
+        <StatTile label="Returned" value={`${((returned / shipped) * 100).toFixed(1)}%`} sub={`${returned.toLocaleString()} parcels`} icon={RotateCcw} tone="rose" delay={0.1} />
+        <StatTile label="Avg. delivery" value={`${latest.avgDays} days`} sub={`${latest.month}, ${latest.avgDays <= monthlyData[0].avgDays ? 'down' : 'up'} from ${monthlyData[0].avgDays} in ${monthlyData[0].month}`} icon={Clock} tone="cyan" delay={0.15} />
+      </StatGrid>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <Panel title="Monthly volume" description="Shipped, delivered and returned parcels" icon={BarChart2} className="lg:col-span-8" delay={0.1}>
+          <div className="mb-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
+            {[
+              ['Shipped', '#0F766E'],
+              ['Delivered', '#5EEAD4'],
+              ['Returned', '#F43F5E'],
+            ].map(([l, c]) => (
+              <span key={l} className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: c }} />
+                {l}
+              </span>
+            ))}
+          </div>
+          <div className="h-[260px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={monthlyData} margin={{ left: -10, right: 4, top: 4, bottom: 0 }} barGap={2}>
+                <CartesianGrid stroke="#EEF2F6" vertical={false} />
+                <XAxis dataKey="month" tick={{ fill: '#64748B', fontSize: 11 }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fill: '#94A3B8', fontSize: 10 }} tickLine={false} axisLine={false} />
+                <Tooltip cursor={{ fill: 'rgba(15,118,110,0.06)' }} contentStyle={tooltipStyle} />
+                <Bar dataKey="shipped" name="Shipped" fill="#0F766E" radius={[4, 4, 0, 0]} animationDuration={900} />
+                <Bar dataKey="delivered" name="Delivered" fill="#5EEAD4" radius={[4, 4, 0, 0]} animationDuration={900} />
+                <Bar dataKey="returned" name="Returned" fill="#F43F5E" radius={[4, 4, 0, 0]} animationDuration={900} />
               </BarChart>
             </ResponsiveContainer>
-          </CardContent>
-        </Card>
+          </div>
+        </Panel>
 
-        {/* Delivery Time Line Chart */}
-        <Card className="border-border/40 bg-card rounded-lg">
-          <CardHeader><CardTitle className="text-sm font-bold">Avg Delivery Days — Trend</CardTitle></CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={200}>
-              <LineChart data={monthlyData.map((m, i) => ({ ...m, avgDays: [2.9, 2.7, 3.1, 2.8, 2.5, 2.4][i] }))}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" strokeOpacity={0.4} />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" domain={[2, 4]} />
-                <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 6, fontSize: 12 }} />
-                <Line type="monotone" dataKey="avgDays" name="Avg Days" stroke="#14b8a6" strokeWidth={2.5} dot={{ fill: '#14b8a6', r: 3 }} />
-              </LineChart>
+        <Panel title="Delivery speed" description="Average days to deliver" icon={Clock} className="lg:col-span-4" delay={0.15}>
+          <p className="text-3xl font-bold tabular-nums text-foreground">
+            {latest.avgDays}
+            <span className="ml-1 text-sm font-medium text-muted-foreground">days</span>
+          </p>
+          <p className="text-xs text-muted-foreground">in {latest.month}</p>
+          <div className="mt-4 h-[180px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={monthlyData} margin={{ left: -20, right: 4, top: 4, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="daysFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#0F766E" stopOpacity={0.25} />
+                    <stop offset="100%" stopColor="#0F766E" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="#EEF2F6" vertical={false} />
+                <XAxis dataKey="month" tick={{ fill: '#64748B', fontSize: 11 }} tickLine={false} axisLine={false} />
+                <YAxis domain={[2, 4]} tick={{ fill: '#94A3B8', fontSize: 10 }} tickLine={false} axisLine={false} />
+                <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`${v} days`, 'Avg. delivery']} />
+                <Area type="monotone" dataKey="avgDays" stroke="#0F766E" strokeWidth={2.5} fill="url(#daysFill)" animationDuration={1000} />
+              </AreaChart>
             </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        {/* Courier Performance Table */}
-        <Card className="border-border/40 bg-card rounded-lg">
-          <CardHeader><CardTitle className="text-sm font-bold">Courier Performance</CardTitle></CardHeader>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/30">
-                  <tr>{['Courier', 'Delivery Rate', 'RTO %', 'Avg Days'].map(h => (
-                    <th key={h} className="px-4 py-3 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">{h}</th>
-                  ))}</tr>
-                </thead>
-                <tbody className="divide-y divide-border/30">
-                  {courierPerf.map((c) => (
-                    <tr key={c.name} className="hover:bg-muted/10">
-                      <td className="px-4 py-3 font-semibold text-sm">{c.name}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <div className="h-1.5 w-20 rounded-full bg-muted/60">
-                            <div className="h-1.5 rounded-full bg-[#14b8a6]" style={{ width: `${c.delivered}%` }} />
-                          </div>
-                          <span className="text-xs font-bold text-foreground">{c.delivered}%</span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge className={`text-[10px] font-semibold rounded-full px-2.5 border-transparent ${c.rto < 4 ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'}`}>
-                          {c.rto}%
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">{c.avgDays} days</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
+          </div>
+        </Panel>
       </div>
-    </AdminLayout>
+
+      <Panel title="Courier performance" description="Click a column to sort" icon={Truck} flush delay={0.2}>
+        <DataTable columns={courierColumns} data={courierPerf} pageSize={false} initialSorting={[{ id: 'delivered', desc: true }]} />
+      </Panel>
+    </ShippingPage>
   );
 }

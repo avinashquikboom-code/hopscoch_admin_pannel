@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { CheckCircle, XCircle, AlertTriangle, Info, Loader2, X } from "lucide-react";
+import { CheckCircle, XCircle, AlertTriangle, Info, Loader2, X } from '@/components/icons/fa-icons';
 
 export type ToastType = "success" | "error" | "warning" | "info" | "loading";
 

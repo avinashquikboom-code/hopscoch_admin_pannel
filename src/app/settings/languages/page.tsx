@@ -25,6 +25,7 @@ import {
   ColumnDef,
   SortingState,
 } from '@tanstack/react-table';
+import { DataTable } from '@/components/ui/data-table';
 import {
   Sheet,
   SheetContent,
@@ -56,7 +57,7 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
 import { PageHeader } from '@/components/layout/page-header';
 
 export default function LanguagesAndCurrencyPage() {
@@ -590,6 +591,197 @@ export default function LanguagesAndCurrencyPage() {
     initialState: { pagination: { pageSize: 10 } },
   });
 
+  const defaultBadge = (
+    <Badge className="bg-teal-500/10 text-teal-600 dark:text-teal-400 font-bold border-transparent rounded-full px-2.5 py-0.5">
+      Default
+    </Badge>
+  );
+
+  const currencyColumns: ColumnDef<any>[] = [
+    {
+      accessorKey: 'code',
+      header: 'Currency Code',
+      cell: ({ row }) => <span className="font-semibold text-sm text-foreground">{row.original.code}</span>,
+    },
+    {
+      accessorKey: 'symbol',
+      header: 'Symbol',
+      cell: ({ row }) => <span className="text-sm font-mono font-semibold text-muted-foreground">{row.original.symbol}</span>,
+    },
+    {
+      accessorKey: 'name',
+      header: 'Name',
+      cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.name}</span>,
+    },
+    {
+      id: 'exchangeRate',
+      header: 'Exchange Rate',
+      accessorFn: (c) => Number(c.exchangeRate || 1),
+      meta: { align: 'right' },
+      cell: ({ getValue }) => <span className="text-sm font-semibold">{Number(getValue()).toFixed(4)}</span>,
+    },
+    {
+      accessorKey: 'isDefault',
+      header: 'Default',
+      meta: { align: 'center' },
+      cell: ({ row }) =>
+        row.original.isDefault ? (
+          defaultBadge
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => handleSetDefaultCurrency(row.original.id)}
+            className="h-7 text-[11px] px-2 text-muted-foreground hover:text-foreground hover:bg-muted/80 rounded-md"
+          >
+            Set Default
+          </Button>
+        ),
+    },
+    {
+      accessorKey: 'isEnabled',
+      header: 'Status',
+      meta: { align: 'center' },
+      cell: ({ row }) => (
+        <Switch
+          checked={row.original.isEnabled}
+          onCheckedChange={() => handleToggleCurrencyStatus(row.original.id)}
+          aria-label={`Enable ${row.original.code}`}
+        />
+      ),
+    },
+    {
+      id: 'actions',
+      header: '',
+      meta: { headerClassName: 'w-20' },
+      cell: ({ row }) => {
+        const c = row.original;
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <div className="h-8 w-8 rounded-lg hover:bg-muted/60 flex items-center justify-center cursor-pointer ml-auto">
+                  <MoreVertical className="h-4 w-4" />
+                </div>
+              }
+            />
+            <DropdownMenuContent align="end" className="w-40 p-1 rounded-md bg-card border border-border/60 shadow-lg">
+              {!c.isDefault && (
+                <DropdownMenuItem
+                  onClick={() => handleSetDefaultCurrency(c.id)}
+                  className="p-2 rounded-lg hover:bg-muted/50 cursor-pointer text-xs font-semibold flex items-center gap-2"
+                >
+                  <Star className="h-3.5 w-3.5 text-amber-500" /> Set as Default
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                onClick={() => openEditCurrency(c)}
+                className="p-2 rounded-lg hover:bg-muted/50 cursor-pointer text-xs font-semibold flex items-center gap-2"
+              >
+                <Edit className="h-3.5 w-3.5" /> Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => handleDeleteCurrency(c.id)}
+                className="p-2 rounded-lg text-destructive hover:bg-destructive/10 cursor-pointer text-xs font-semibold flex items-center gap-2"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
+    },
+  ];
+
+  const languageColumns: ColumnDef<any>[] = [
+    {
+      accessorKey: 'name',
+      header: 'Language Name',
+      cell: ({ row }) => (
+        <div className="flex items-center gap-2 font-semibold text-sm text-foreground">
+          <span className="text-lg">{row.original.flag}</span>
+          <span>{row.original.name}</span>
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'code',
+      header: 'ISO Code',
+      cell: ({ row }) => <span className="text-sm font-mono text-muted-foreground">{row.original.code}</span>,
+    },
+    {
+      accessorKey: 'isDefault',
+      header: 'Default',
+      meta: { align: 'center' },
+      cell: ({ row }) =>
+        row.original.isDefault ? (
+          defaultBadge
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => handleSetDefaultLanguage(row.original.id)}
+            className="h-7 text-[11px] px-2 text-muted-foreground hover:text-foreground hover:bg-muted/80 rounded-md"
+          >
+            Set Default
+          </Button>
+        ),
+    },
+    {
+      accessorKey: 'isEnabled',
+      header: 'Status',
+      meta: { align: 'center' },
+      cell: ({ row }) => (
+        <Switch
+          checked={row.original.isEnabled}
+          onCheckedChange={() => handleToggleLanguageStatus(row.original.id)}
+          aria-label={`Enable ${row.original.name}`}
+        />
+      ),
+    },
+    {
+      id: 'actions',
+      header: '',
+      meta: { headerClassName: 'w-20' },
+      cell: ({ row }) => {
+        const l = row.original;
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <div className="h-8 w-8 rounded-lg hover:bg-muted/60 flex items-center justify-center cursor-pointer ml-auto">
+                  <MoreVertical className="h-4 w-4" />
+                </div>
+              }
+            />
+            <DropdownMenuContent align="end" className="w-40 p-1 rounded-md bg-card border border-border/60 shadow-lg">
+              {!l.isDefault && (
+                <DropdownMenuItem
+                  onClick={() => handleSetDefaultLanguage(l.id)}
+                  className="p-2 rounded-lg hover:bg-muted/50 cursor-pointer text-xs font-semibold flex items-center gap-2"
+                >
+                  <Star className="h-3.5 w-3.5 text-amber-500" /> Set as Default
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                onClick={() => openEditLanguage(l)}
+                className="p-2 rounded-lg hover:bg-muted/50 cursor-pointer text-xs font-semibold flex items-center gap-2"
+              >
+                <Edit className="h-3.5 w-3.5" /> Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => handleDeleteLanguage(l.id)}
+                className="p-2 rounded-lg text-destructive hover:bg-destructive/10 cursor-pointer text-xs font-semibold flex items-center gap-2"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
+    },
+  ];
+
   return (
     <AdminLayout>
       <div className="space-y-8 pb-12">
@@ -890,76 +1082,7 @@ export default function LanguagesAndCurrencyPage() {
             <Card className="border-border/40 rounded-lg bg-card">
               <CardContent className="p-6">
                 <div className="border border-border/40 rounded-md overflow-hidden">
-                  <Table>
-                    <TableHeader className="bg-muted/30">
-                      <TableRow>
-                        <TableHead>Currency Code</TableHead>
-                        <TableHead>Symbol</TableHead>
-                        <TableHead>Name</TableHead>
-                        <TableHead className="text-right">Exchange Rate</TableHead>
-                        <TableHead className="text-center">Default</TableHead>
-                        <TableHead className="text-center">Status</TableHead>
-                        <TableHead className="w-20"></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {currencies.map((c) => (
-                        <TableRow key={c.id} className="hover:bg-muted/10">
-                          <TableCell className="font-semibold text-sm text-foreground">{c.code}</TableCell>
-                          <TableCell className="text-sm font-mono font-semibold text-muted-foreground">{c.symbol}</TableCell>
-                          <TableCell className="text-sm text-muted-foreground">{c.name}</TableCell>
-                          <TableCell className="text-right text-sm font-semibold">{(c.exchangeRate || 1.0).toFixed(4)}</TableCell>
-                          <TableCell className="text-center">
-                            {c.isDefault ? (
-                              <Badge className="bg-teal-500/10 text-teal-600 dark:text-teal-400 font-bold border-transparent rounded-full px-2.5 py-0.5">
-                                Default
-                              </Badge>
-                            ) : (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleSetDefaultCurrency(c.id)}
-                                className="h-7 text-[11px] px-2 text-muted-foreground hover:text-foreground hover:bg-muted/80 rounded-md"
-                              >
-                                Set Default
-                              </Button>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <Switch
-                              checked={c.isEnabled}
-                              onCheckedChange={() => handleToggleCurrencyStatus(c.id)}
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger render={
-                                <div className="h-8 w-8 rounded-lg hover:bg-muted/60 flex items-center justify-center cursor-pointer ml-auto">
-                                  <MoreVertical className="h-4 w-4" />
-                                </div>
-                              } />
-                              <DropdownMenuContent align="end" className="w-40 p-1 rounded-md bg-card border border-border/60 shadow-lg">
-                                {!c.isDefault && (
-                                  <DropdownMenuItem onClick={() => handleSetDefaultCurrency(c.id)} className="p-2 rounded-lg hover:bg-muted/50 cursor-pointer text-xs font-semibold flex items-center gap-2">
-                                    <Star className="h-3.5 w-3.5 text-amber-500" /> Set as Default
-                                  </DropdownMenuItem>
-                                )}
-                                <DropdownMenuItem onClick={() => openEditCurrency(c)} className="p-2 rounded-lg hover:bg-muted/50 cursor-pointer text-xs font-semibold flex items-center gap-2">
-                                  <Edit className="h-3.5 w-3.5" /> Edit
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() => handleDeleteCurrency(c.id)}
-                                  className="p-2 rounded-lg text-destructive hover:bg-destructive/10 cursor-pointer text-xs font-semibold flex items-center gap-2"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" /> Delete
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                  <DataTable columns={currencyColumns} data={currencies} pageSize={false} getRowId={(c) => String(c.id)} empty="No currencies added yet." />
                 </div>
               </CardContent>
             </Card>
@@ -1048,75 +1171,7 @@ export default function LanguagesAndCurrencyPage() {
             <Card className="border-border/40 rounded-lg bg-card">
               <CardContent className="p-6">
                 <div className="border border-border/40 rounded-md overflow-hidden">
-                  <Table>
-                    <TableHeader className="bg-muted/30">
-                      <TableRow>
-                        <TableHead>Language Name</TableHead>
-                        <TableHead>ISO Code</TableHead>
-                        <TableHead className="text-center">Default</TableHead>
-                        <TableHead className="text-center">Status</TableHead>
-                        <TableHead className="w-20"></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {languages.map((l) => (
-                        <TableRow key={l.id} className="hover:bg-muted/10">
-                          <TableCell className="font-semibold text-sm text-foreground flex items-center gap-2">
-                            <span className="text-lg">{l.flag}</span>
-                            <span>{l.name}</span>
-                          </TableCell>
-                          <TableCell className="text-sm font-mono text-muted-foreground">{l.code}</TableCell>
-                          <TableCell className="text-center">
-                            {l.isDefault ? (
-                              <Badge className="bg-teal-500/10 text-teal-600 dark:text-teal-400 font-bold border-transparent rounded-full px-2.5 py-0.5">
-                                Default
-                              </Badge>
-                            ) : (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleSetDefaultLanguage(l.id)}
-                                className="h-7 text-[11px] px-2 text-muted-foreground hover:text-foreground hover:bg-muted/80 rounded-md"
-                              >
-                                Set Default
-                              </Button>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <Switch
-                              checked={l.isEnabled}
-                              onCheckedChange={() => handleToggleLanguageStatus(l.id)}
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger render={
-                                <div className="h-8 w-8 rounded-lg hover:bg-muted/60 flex items-center justify-center cursor-pointer ml-auto">
-                                  <MoreVertical className="h-4 w-4" />
-                                </div>
-                              } />
-                              <DropdownMenuContent align="end" className="w-40 p-1 rounded-md bg-card border border-border/60 shadow-lg">
-                                {!l.isDefault && (
-                                  <DropdownMenuItem onClick={() => handleSetDefaultLanguage(l.id)} className="p-2 rounded-lg hover:bg-muted/50 cursor-pointer text-xs font-semibold flex items-center gap-2">
-                                    <Star className="h-3.5 w-3.5 text-amber-500" /> Set as Default
-                                  </DropdownMenuItem>
-                                )}
-                                <DropdownMenuItem onClick={() => openEditLanguage(l)} className="p-2 rounded-lg hover:bg-muted/50 cursor-pointer text-xs font-semibold flex items-center gap-2">
-                                  <Edit className="h-3.5 w-3.5" /> Edit
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() => handleDeleteLanguage(l.id)}
-                                  className="p-2 rounded-lg text-destructive hover:bg-destructive/10 cursor-pointer text-xs font-semibold flex items-center gap-2"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" /> Delete
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                  <DataTable columns={languageColumns} data={languages} pageSize={false} getRowId={(l) => String(l.id)} empty="No languages added yet." />
                 </div>
               </CardContent>
             </Card>

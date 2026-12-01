@@ -8,14 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { DataTable, type ColumnDef } from '@/components/ui/data-table';
 import {
   Sheet,
   SheetContent,
@@ -46,7 +39,7 @@ import {
   FileVideo,
   Film,
   ShoppingBag,
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
 
 interface TaggedProduct {
   id: number;
@@ -298,6 +291,160 @@ export default function ContentManagementPage() {
     return titleMatch || captionMatch;
   });
 
+  const contentColumns: ColumnDef<ContentPost>[] = [
+    {
+      id: 'preview',
+      header: 'Preview',
+      meta: { headerClassName: 'w-16' },
+      cell: ({ row }) => {
+        const post = row.original;
+        const displayUrl =
+          post.mediaType === 'IMAGE'
+            ? post.mediaUrls && post.mediaUrls.length > 0
+              ? post.mediaUrls[0]
+              : post.thumbnailUrl
+            : post.thumbnailUrl || (post.mediaUrls && post.mediaUrls[0]);
+        const finalSrc = getImageUrl(displayUrl);
+        return (
+          <div className="w-12 h-16 rounded-lg overflow-hidden bg-gray-900 relative flex items-center justify-center border shadow-xs">
+            {finalSrc ? (
+              <img src={finalSrc} alt={post.title || 'Content'} className="w-full h-full object-cover" />
+            ) : (
+              <ImageIcon className="w-6 h-6 text-gray-500" />
+            )}
+            {post.mediaType === 'VIDEO' && (
+              <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                <Play className="w-4 h-4 text-white fill-white" />
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: 'type',
+      header: 'Type',
+      cell: ({ row }) => {
+        const t = row.original.type;
+        if (t === 'PLAY')
+          return <Badge className="bg-teal-100 text-teal-700 hover:bg-teal-200 border-none font-bold text-[10px]">PLAY</Badge>;
+        if (t === 'POST')
+          return <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-200 border-none font-bold text-[10px]">POST</Badge>;
+        if (t === 'STORY')
+          return (
+            <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-200 border-none font-bold text-[10px] flex items-center gap-1 w-fit">
+              <Clock className="w-3 h-3" /> STORY (24h)
+            </Badge>
+          );
+        return null;
+      },
+    },
+    {
+      accessorKey: 'title',
+      header: 'Title & Caption',
+      meta: { className: 'max-w-xs whitespace-normal' },
+      cell: ({ row }) => {
+        const post = row.original;
+        return (
+          <div>
+            <p className="font-semibold text-sm text-gray-900 truncate">{post.title || 'Untitled'}</p>
+            <p className="text-xs text-gray-500 line-clamp-2 mt-0.5">{post.caption || 'No caption provided.'}</p>
+            {post.expiresAt && (
+              <p className="text-[10px] text-amber-600 font-medium mt-1">
+                Expires: {new Date(post.expiresAt).toLocaleString()}
+              </p>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      id: 'taggedProducts',
+      header: 'Tagged Products',
+      cell: ({ row }) => (
+        <div className="flex flex-wrap gap-1 max-w-xs">
+          {row.original.taggedProducts && row.original.taggedProducts.length > 0 ? (
+            row.original.taggedProducts.map((tp) => (
+              <span
+                key={tp.id}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 text-[11px] font-medium border border-teal-100"
+              >
+                <Tag className="w-3 h-3" /> {tp.name}
+              </span>
+            ))
+          ) : (
+            <span className="text-xs text-gray-400">None</span>
+          )}
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'viewCount',
+      header: 'Views',
+      meta: { align: 'center' },
+      cell: ({ row }) => (
+        <div className="flex items-center justify-center gap-1 font-medium text-sm text-gray-700">
+          <Eye className="w-3.5 h-3.5 text-gray-400" />
+          {row.original.viewCount}
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'likeCount',
+      header: 'Likes',
+      meta: { align: 'center' },
+      cell: ({ row }) => (
+        <div className="flex items-center justify-center gap-1 font-medium text-sm text-gray-700">
+          <Heart className="w-3.5 h-3.5 text-red-400 fill-red-400" />
+          {row.original.likeCount}
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'isActive',
+      header: 'Status',
+      meta: { align: 'center' },
+      cell: ({ row }) => (
+        <button
+          onClick={() => handleToggleActive(row.original)}
+          className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
+            row.original.isActive
+              ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
+              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+          }`}
+        >
+          {row.original.isActive ? 'Active' : 'Inactive'}
+        </button>
+      ),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      meta: { align: 'right' },
+      cell: ({ row }) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleEdit(row.original)}
+            className="text-teal-700 border-teal-200 hover:bg-teal-50 text-xs flex items-center gap-1"
+          >
+            <Edit className="w-3.5 h-3.5" /> Edit
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Delete content"
+            onClick={() => handleDelete(row.original.id)}
+            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+          >
+            <Trash2 className="w-4 h-4" />
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <AdminLayout>
       <div className="space-y-6">
@@ -360,158 +507,7 @@ export default function ContentManagementPage() {
                 <p className="text-xs text-gray-400">Upload your first Play video, feed Post, or Story to get started.</p>
               </div>
             ) : (
-              <Table>
-                <TableHeader className="bg-gray-50">
-                  <TableRow>
-                    <TableHead className="w-16">Preview</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Title & Caption</TableHead>
-                    <TableHead>Tagged Products</TableHead>
-                    <TableHead className="text-center">Views</TableHead>
-                    <TableHead className="text-center">Likes</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredPosts.map((post) => (
-                    <TableRow key={post.id} className="hover:bg-gray-50/50 transition-colors">
-                      {/* Media Preview */}
-                      <TableCell>
-                        {(() => {
-                          const displayUrl = post.mediaType === 'IMAGE'
-                            ? (post.mediaUrls && post.mediaUrls.length > 0 ? post.mediaUrls[0] : post.thumbnailUrl)
-                            : (post.thumbnailUrl || (post.mediaUrls && post.mediaUrls[0]));
-                          const finalSrc = getImageUrl(displayUrl);
-
-                          return (
-                            <div className="w-12 h-16 rounded-lg overflow-hidden bg-gray-900 relative flex items-center justify-center border shadow-xs">
-                              {finalSrc ? (
-                                <img
-                                  src={finalSrc}
-                                  alt={post.title || 'Content'}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <ImageIcon className="w-6 h-6 text-gray-500" />
-                              )}
-                              {post.mediaType === 'VIDEO' && (
-                                <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                                  <Play className="w-4 h-4 text-white fill-white" />
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </TableCell>
-
-                      {/* Type Badge */}
-                      <TableCell>
-                        {post.type === 'PLAY' && (
-                          <Badge className="bg-purple-100 text-purple-700 hover:bg-purple-200 border-none font-bold text-[10px]">
-                            PLAY
-                          </Badge>
-                        )}
-                        {post.type === 'POST' && (
-                          <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-200 border-none font-bold text-[10px]">
-                            POST
-                          </Badge>
-                        )}
-                        {post.type === 'STORY' && (
-                          <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-200 border-none font-bold text-[10px] flex items-center gap-1 w-fit">
-                            <Clock className="w-3 h-3" /> STORY (24h)
-                          </Badge>
-                        )}
-                      </TableCell>
-
-                      {/* Title & Caption */}
-                      <TableCell className="max-w-xs">
-                        <p className="font-semibold text-sm text-gray-900 truncate">
-                          {post.title || 'Untitled'}
-                        </p>
-                        <p className="text-xs text-gray-500 line-clamp-2 mt-0.5">
-                          {post.caption || 'No caption provided.'}
-                        </p>
-                        {post.expiresAt && (
-                          <p className="text-[10px] text-amber-600 font-medium mt-1">
-                            Expires: {new Date(post.expiresAt).toLocaleString()}
-                          </p>
-                        )}
-                      </TableCell>
-
-                      {/* Tagged Products */}
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1 max-w-xs">
-                          {post.taggedProducts && post.taggedProducts.length > 0 ? (
-                            post.taggedProducts.map((tp) => (
-                              <span
-                                key={tp.id}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 text-[11px] font-medium border border-teal-100"
-                              >
-                                <Tag className="w-3 h-3" /> {tp.name}
-                              </span>
-                            ))
-                          ) : (
-                            <span className="text-xs text-gray-400">None</span>
-                          )}
-                        </div>
-                      </TableCell>
-
-                      {/* Views */}
-                      <TableCell className="text-center font-medium text-sm text-gray-700">
-                        <div className="flex items-center justify-center gap-1">
-                          <Eye className="w-3.5 h-3.5 text-gray-400" />
-                          {post.viewCount}
-                        </div>
-                      </TableCell>
-
-                      {/* Likes */}
-                      <TableCell className="text-center font-medium text-sm text-gray-700">
-                        <div className="flex items-center justify-center gap-1">
-                          <Heart className="w-3.5 h-3.5 text-red-400 fill-red-400" />
-                          {post.likeCount}
-                        </div>
-                      </TableCell>
-
-                      {/* Active Status */}
-                      <TableCell className="text-center">
-                        <button
-                          onClick={() => handleToggleActive(post)}
-                          className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
-                            post.isActive
-                              ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
-                              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                          }`}
-                        >
-                          {post.isActive ? 'Active' : 'Inactive'}
-                        </button>
-                      </TableCell>
-
-                      {/* Actions */}
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleEdit(post)}
-                            className="text-teal-700 border-teal-200 hover:bg-teal-50 text-xs flex items-center gap-1"
-                          >
-                            <Edit className="w-3.5 h-3.5" /> Edit
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDelete(post.id)}
-                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <DataTable columns={contentColumns} data={filteredPosts} pageSize={10} noun="items" />
             )}
           </CardContent>
         </Card>
@@ -544,20 +540,20 @@ export default function ContentManagementPage() {
                 <Label className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-teal-600" /> 1. Select Content Format
                 </Label>
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setContentType('PLAY')}
                     className={`p-3.5 rounded-2xl border text-left transition-all relative ${
                       contentType === 'PLAY'
-                        ? 'border-purple-500 bg-purple-50/80 text-purple-900 ring-2 ring-purple-500/20 shadow-sm'
+                        ? 'border-teal-500 bg-teal-50/80 text-teal-900 ring-2 ring-teal-500/20 shadow-sm'
                         : 'border-gray-200 hover:border-gray-300 bg-white text-gray-700'
                     }`}
                   >
                     {contentType === 'PLAY' && (
-                      <CheckCircle2 className="w-4 h-4 text-purple-600 absolute top-3 right-3" />
+                      <CheckCircle2 className="w-4 h-4 text-teal-600 absolute top-3 right-3" />
                     )}
-                    <Play className="w-5 h-5 text-purple-600 mb-2" />
+                    <Play className="w-5 h-5 text-teal-600 mb-2" />
                     <p className="font-bold text-xs">PLAY</p>
                     <p className="text-[10px] text-gray-500 mt-0.5">Vertical Video</p>
                   </button>
@@ -654,7 +650,7 @@ export default function ContentManagementPage() {
                         <div key={i} className="w-20 h-24 rounded-xl overflow-hidden border border-gray-200 bg-gray-900 relative shadow-xs flex-shrink-0">
                           {selectedFiles[i]?.type.startsWith('video/') ? (
                             <div className="w-full h-full flex flex-col items-center justify-center text-white p-2">
-                              <FileVideo className="w-6 h-6 text-purple-400 mb-1" />
+                              <FileVideo className="w-6 h-6 text-teal-400 mb-1" />
                               <span className="text-[9px] font-bold">VIDEO</span>
                             </div>
                           ) : (
@@ -681,12 +677,12 @@ export default function ContentManagementPage() {
 
               {/* SECTION 3: THUMBNAIL UPLOAD (FOR PLAY) */}
               {contentType === 'PLAY' && (
-                <div className="space-y-2.5 p-4 rounded-2xl bg-purple-50/50 border border-purple-100">
-                  <Label className="text-xs font-bold text-purple-900 uppercase tracking-wider flex items-center justify-between">
+                <div className="space-y-2.5 p-4 rounded-2xl bg-teal-50/50 border border-teal-100">
+                  <Label className="text-xs font-bold text-teal-900 uppercase tracking-wider flex items-center justify-between">
                     <span>3. Video Poster Thumbnail</span>
-                    {!editingPost && <span className="text-[11px] text-purple-600 font-bold">* Required</span>}
+                    {!editingPost && <span className="text-[11px] text-teal-600 font-bold">* Required</span>}
                   </Label>
-                  <div className="border-2 border-dashed border-purple-200 hover:border-purple-500 rounded-xl p-4 text-center cursor-pointer transition-colors relative bg-white">
+                  <div className="border-2 border-dashed border-teal-200 hover:border-teal-500 rounded-xl p-4 text-center cursor-pointer transition-colors relative bg-white">
                     <input
                       type="file"
                       accept="image/*"
@@ -699,20 +695,20 @@ export default function ContentManagementPage() {
                       }}
                       className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
                     />
-                    <ImageIcon className="w-6 h-6 text-purple-500 mx-auto mb-1.5" />
-                    <p className="text-xs font-bold text-purple-900">
+                    <ImageIcon className="w-6 h-6 text-teal-500 mx-auto mb-1.5" />
+                    <p className="text-xs font-bold text-teal-900">
                       {thumbnailFile ? thumbnailFile.name : 'Click to select custom thumbnail image'}
                     </p>
-                    <p className="text-[10px] text-purple-500 mt-0.5">JPEG / PNG / WebP format</p>
+                    <p className="text-[10px] text-teal-500 mt-0.5">JPEG / PNG / WebP format</p>
                   </div>
                   {thumbnailPreview && (
                     <div className="flex items-center gap-3 pt-2">
-                      <div className="w-14 h-18 rounded-lg overflow-hidden border border-purple-300 bg-gray-900 shadow-xs">
+                      <div className="w-14 h-18 rounded-lg overflow-hidden border border-teal-300 bg-gray-900 shadow-xs">
                         <img src={thumbnailPreview} alt="Thumbnail Preview" className="w-full h-full object-cover" />
                       </div>
-                      <div className="text-xs text-purple-800">
+                      <div className="text-xs text-teal-800">
                         <p className="font-semibold">Thumbnail Loaded</p>
-                        <p className="text-[11px] text-purple-600">Will be shown on vertical video card grid</p>
+                        <p className="text-[11px] text-teal-600">Will be shown on vertical video card grid</p>
                       </div>
                     </div>
                   )}

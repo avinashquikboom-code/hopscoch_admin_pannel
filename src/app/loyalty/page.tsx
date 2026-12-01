@@ -1,47 +1,60 @@
 'use client';
+/* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect */
 
 import { useState, useEffect } from 'react';
-import { AdminLayout } from '@/components/layout/admin-layout';
-import { PageHeader } from '@/components/layout/page-header';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import Link from 'next/link';
+import { motion } from 'framer-motion';
+import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { API_BASE } from '@/lib/api';
 import {
-  Sparkles,
+  LoyaltyPage,
+  LButton,
+  StatTile,
+  StatGrid,
+  Panel,
+  Pill,
+  Initial,
+  EmptyState,
+  inr,
+  pts,
+} from '@/components/loyalty/loyalty-ui';
+import {
   Wallet,
   Award,
   RefreshCcw,
   Users,
-  TrendingUp,
   Package,
   FolderTree,
-  ArrowUpRight,
-  Gift,
   Coins,
-  ShieldCheck,
-  Settings2,
-  Receipt,
-  Share2,
-  Crown,
-} from 'lucide-react';
-import Link from 'next/link';
+  Sliders,
+  ChevronRight,
+  Gift,
+  Flame,
+  Percent,
+  Globe,
+} from '@/components/icons/fa-icons';
+
+const authHeader = () => ({
+  Authorization: `Bearer ${
+    localStorage.getItem('auth_token') || localStorage.getItem('token') || localStorage.getItem('admin_token') || ''
+  }`,
+});
 
 export default function LoyaltyDashboardPage() {
   const [data, setData] = useState<any>(null);
+  const [rate, setRate] = useState(0.01);
   const [loading, setLoading] = useState(true);
 
   const fetchAnalytics = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/loyalty/admin/analytics`, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('auth_token') || localStorage.getItem('token') || localStorage.getItem('admin_token') || ''}`,
-        },
-      });
-      const json = await res.json();
-      if (json.success) {
-        setData(json.data);
+      const [analytics, rules] = await Promise.allSettled([
+        fetch(`${API_BASE}/loyalty/admin/analytics`, { headers: authHeader() }).then((r) => r.json()),
+        fetch(`${API_BASE}/loyalty/rules`, { headers: authHeader() }).then((r) => r.json()),
+      ]);
+      if (analytics.status === 'fulfilled' && analytics.value?.success) setData(analytics.value.data);
+      if (rules.status === 'fulfilled' && rules.value?.success && rules.value.data?.rewardConversionRate) {
+        setRate(Number(rules.value.data.rewardConversionRate));
       }
     } catch (error) {
       console.error('Failed to fetch loyalty analytics:', error);
@@ -54,329 +67,272 @@ export default function LoyaltyDashboardPage() {
     fetchAnalytics();
   }, []);
 
+  const issued = Number(data?.totalPointsIssued || 0);
+  const redeemed = Number(data?.totalPointsRedeemed || 0);
+  const outstanding = Math.max(issued - redeemed, 0);
+  const redemptionRate = issued > 0 ? (redeemed / issued) * 100 : 0;
+
+  const donut =
+    issued > 0
+      ? [
+          { name: 'Redeemed', value: redeemed, color: '#0F766E' },
+          { name: 'Unredeemed', value: outstanding, color: '#F59E0B' },
+        ]
+      : [{ name: 'None', value: 1, color: '#E2E8F0' }];
+
+  const quickActions = [
+    { href: '/loyalty/points', label: 'Adjust customer points', icon: Coins },
+    { href: '/loyalty/wallet', label: 'Credit or debit a wallet', icon: Wallet },
+    { href: '/loyalty/cashback', label: 'Issue cashback', icon: Percent },
+    { href: '/loyalty/gift-cards', label: 'Generate a gift card', icon: Gift },
+    { href: '/loyalty/campaigns', label: 'Create a campaign', icon: Flame },
+  ];
+
+  const priority = [
+    { tier: '1', label: 'Product rule', hint: 'Set per product', href: '/loyalty/product-rewards', icon: Package },
+    { tier: '2', label: 'Category rule', hint: 'Applies to a whole category', href: '/loyalty/category-rewards', icon: FolderTree },
+    { tier: '3', label: 'Global rule', hint: 'Default for everything else', href: '/loyalty/rules', icon: Globe },
+  ];
+
   return (
-    <AdminLayout>
-      <div className="space-y-8 p-6 max-w-[1600px] mx-auto">
-        {/* Page Header */}
-        <PageHeader
-          titlePart1="Loyalty & Rewards"
-          titlePart2="Hub"
-          badgeText="LOYALTY & REWARDS COMMAND CENTER"
-          subtitle="Monitor live customer wallet pools, point issuance & redemption standard, promotional multiplier campaigns, and referral program ROI."
-          icon={<Crown className="h-8 w-8 text-amber-500" />}
-          actions={
-            <div className="flex items-center gap-3">
-              <Button
-                onClick={fetchAnalytics}
-                disabled={loading}
-                className="bg-card hover:bg-muted text-foreground border border-border/80 shadow-sm transition-all"
-              >
-                <RefreshCcw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-                Refresh
-              </Button>
-              <Link href="/loyalty/rules">
-                <Button className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white shadow-md shadow-amber-500/25 font-bold">
-                  <Settings2 className="mr-2 h-4 w-4" /> Global Rules
-                </Button>
-              </Link>
-            </div>
-          }
+    <LoyaltyPage
+      title="Loyalty &"
+      accent="Rewards"
+      badge="Loyalty & Rewards"
+      subtitle="Points, wallets, referrals and campaigns at a glance."
+      actions={
+        <>
+          <LButton variant="secondary" onClick={fetchAnalytics} disabled={loading}>
+            <RefreshCcw className={loading ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
+            Refresh
+          </LButton>
+          <Link href="/loyalty/rules">
+            <LButton>
+              <Sliders className="h-3.5 w-3.5" /> Reward rules
+            </LButton>
+          </Link>
+        </>
+      }
+    >
+      <StatGrid>
+        <StatTile label="Points issued" value={pts(issued)} sub="Lifetime, all customers" icon={Coins} tone="amber" loading={loading} />
+        <StatTile
+          label="Points redeemed"
+          value={pts(redeemed)}
+          sub={`≈ ${inr(redeemed * rate)} in discounts`}
+          icon={Award}
+          tone="teal"
+          loading={loading}
+          delay={0.05}
         />
+        <StatTile
+          label="Wallet balances"
+          value={inr(data?.totalWalletBalance)}
+          sub={`${Number(data?.activeWalletsCount || 0).toLocaleString()} active wallets`}
+          icon={Wallet}
+          tone="emerald"
+          loading={loading}
+          delay={0.1}
+        />
+        <StatTile
+          label="Referrals"
+          value={Number(data?.totalReferralsCount || 0).toLocaleString()}
+          sub="Customers who joined via a referral"
+          icon={Users}
+          tone="cyan"
+          loading={loading}
+          delay={0.15}
+        />
+      </StatGrid>
 
-        {/* Top KPI Stat Grid */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Card 1: Total Points Issued */}
-          <div className="relative overflow-hidden rounded-xl bg-card border border-amber-500/20 p-6 shadow-sm hover:shadow-md transition-all group">
-            <div className="absolute right-0 top-0 w-24 h-24 bg-amber-500/5 rounded-bl-full transition-all group-hover:scale-110 pointer-events-none" />
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Total Points Issued</span>
-              <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20">
-                <Coins className="h-5 w-5" />
-              </div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Points economy */}
+        <Panel title="Points economy" description="How much of what was issued has been used" className="lg:col-span-7" delay={0.1}>
+          <div className="flex flex-col items-center gap-6 sm:flex-row">
+            <div className="relative h-[190px] w-[190px] shrink-0">
+              {loading ? (
+                <div className="h-full w-full animate-pulse rounded-full bg-muted" />
+              ) : (
+                <>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={donut}
+                        dataKey="value"
+                        innerRadius={62}
+                        outerRadius={88}
+                        startAngle={90}
+                        endAngle={-270}
+                        paddingAngle={issued > 0 && redeemed > 0 && outstanding > 0 ? 3 : 0}
+                        cornerRadius={6}
+                        stroke="none"
+                        animationBegin={150}
+                        animationDuration={1100}
+                        animationEasing="ease-out"
+                      >
+                        {donut.map((d) => (
+                          <Cell key={d.name} fill={d.color} />
+                        ))}
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-2xl font-bold text-foreground tabular-nums">{redemptionRate.toFixed(1)}%</span>
+                    <span className="text-[11px] text-muted-foreground">redeemed</span>
+                  </div>
+                </>
+              )}
             </div>
-            <div className="mt-4">
-              <div className="text-3xl font-extrabold text-foreground">
-                {data?.totalPointsIssued ? data.totalPointsIssued.toLocaleString() : 0} <span className="text-sm font-semibold text-amber-500">Pts</span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                <TrendingUp className="h-3 w-3 text-emerald-500 inline" /> Lifetime customer earnings
+
+            <dl className="w-full flex-1 space-y-3">
+              {[
+                { label: 'Issued', value: issued, color: 'bg-slate-300 dark:bg-slate-600' },
+                { label: 'Redeemed', value: redeemed, color: 'bg-teal-700' },
+                { label: 'Unredeemed (outstanding)', value: outstanding, color: 'bg-amber-500' },
+              ].map((r) => (
+                <div key={r.label} className="flex items-center justify-between gap-3 rounded-xl border border-border/60 px-3 py-2.5">
+                  <dt className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <span className={`h-2.5 w-2.5 rounded-full ${r.color}`} />
+                    {r.label}
+                  </dt>
+                  <dd className="text-sm font-semibold text-foreground tabular-nums">{loading ? '—' : pts(r.value)}</dd>
+                </div>
+              ))}
+              <p className="text-[11px] text-muted-foreground">
+                Outstanding points are worth about{' '}
+                <span className="font-semibold text-foreground">{inr(outstanding * rate)}</span> at the current rate.
               </p>
-            </div>
+            </dl>
           </div>
+        </Panel>
 
-          {/* Card 2: Points Redeemed */}
-          <div className="relative overflow-hidden rounded-xl bg-card border border-purple-500/20 p-6 shadow-sm hover:shadow-md transition-all group">
-            <div className="absolute right-0 top-0 w-24 h-24 bg-purple-500/5 rounded-bl-full transition-all group-hover:scale-110 pointer-events-none" />
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Points Redeemed</span>
-              <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-500 border border-purple-500/20">
-                <Award className="h-5 w-5" />
-              </div>
-            </div>
-            <div className="mt-4">
-              <div className="text-3xl font-extrabold text-foreground">
-                {data?.totalPointsRedeemed ? data.totalPointsRedeemed.toLocaleString() : 0} <span className="text-sm font-semibold text-purple-500">Pts</span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                Discount Value: ₹{((data?.totalPointsRedeemed || 0) * 0.01).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-              </p>
-            </div>
-          </div>
-
-          {/* Card 3: Active Wallet Balance */}
-          <div className="relative overflow-hidden rounded-xl bg-card border border-emerald-500/20 p-6 shadow-sm hover:shadow-md transition-all group">
-            <div className="absolute right-0 top-0 w-24 h-24 bg-emerald-500/5 rounded-bl-full transition-all group-hover:scale-110 pointer-events-none" />
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Active Wallet Pool</span>
-              <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                <Wallet className="h-5 w-5" />
-              </div>
-            </div>
-            <div className="mt-4">
-              <div className="text-3xl font-extrabold text-foreground">
-                ₹{data?.totalWalletBalance ? Number(data.totalWalletBalance).toLocaleString('en-IN', { minimumFractionDigits: 2 }) : '0.00'}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                Across <span className="font-semibold text-emerald-600">{data?.activeWalletsCount || 0}</span> active customer wallets
-              </p>
-            </div>
-          </div>
-
-          {/* Card 4: Successful Referrals */}
-          <div className="relative overflow-hidden rounded-xl bg-card border border-blue-500/20 p-6 shadow-sm hover:shadow-md transition-all group">
-            <div className="absolute right-0 top-0 w-24 h-24 bg-blue-500/5 rounded-bl-full transition-all group-hover:scale-110 pointer-events-none" />
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Referral Conversions</span>
-              <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
-                <Users className="h-5 w-5" />
-              </div>
-            </div>
-            <div className="mt-4">
-              <div className="text-3xl font-extrabold text-foreground">
-                {data?.totalReferralsCount || 0} <span className="text-sm font-semibold text-blue-500">Users</span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                Successful referral signups & purchases
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Quick Management Suite (6 Modules) */}
-        <div>
-          <h2 className="text-lg font-bold text-foreground mb-4 flex items-center gap-2">
-            <Settings2 className="h-5 w-5 text-amber-500" /> Management Modules
-          </h2>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <Link href="/loyalty/rules" className="group block">
-              <div className="h-full rounded-xl bg-card border border-border/60 p-5 hover:border-amber-500/50 hover:shadow-lg hover:shadow-amber-500/5 transition-all">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-lg bg-amber-500/10 text-amber-500 border border-amber-500/20 group-hover:scale-105 transition-transform">
-                    <Sparkles className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-sm text-foreground group-hover:text-amber-500 transition-colors flex items-center gap-1">
-                      Reward Rules & Engine <ArrowUpRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Configure 3-Tier priority: Product → Category → Global
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Link>
-
-            <Link href="/loyalty/wallet" className="group block">
-              <div className="h-full rounded-xl bg-card border border-border/60 p-5 hover:border-emerald-500/50 hover:shadow-lg hover:shadow-emerald-500/5 transition-all">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-lg bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 group-hover:scale-105 transition-transform">
-                    <Wallet className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-sm text-foreground group-hover:text-emerald-500 transition-colors flex items-center gap-1">
-                      Customer Wallets <ArrowUpRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Manual credit/debit adjustments, refunds & balances
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Link>
-
-            <Link href="/loyalty/product-rewards" className="group block">
-              <div className="h-full rounded-xl bg-card border border-border/60 p-5 hover:border-purple-500/50 hover:shadow-lg hover:shadow-purple-500/5 transition-all">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-lg bg-purple-500/10 text-purple-500 border border-purple-500/20 group-hover:scale-105 transition-transform">
-                    <Package className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-sm text-foreground group-hover:text-purple-500 transition-colors flex items-center gap-1">
-                      Product Reward Overrides <ArrowUpRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Set specific earn & max redemption limits per product
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Link>
-
-            <Link href="/loyalty/category-rewards" className="group block">
-              <div className="h-full rounded-xl bg-card border border-border/60 p-5 hover:border-teal-500/50 hover:shadow-lg hover:shadow-teal-500/5 transition-all">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-lg bg-teal-500/10 text-teal-500 border border-teal-500/20 group-hover:scale-105 transition-transform">
-                    <FolderTree className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-sm text-foreground group-hover:text-teal-500 transition-colors flex items-center gap-1">
-                      Category Reward Matrix <ArrowUpRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Category-wide point multipliers & rule overrides
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Link>
-
-            <Link href="/loyalty/gift-cards" className="group block">
-              <div className="h-full rounded-xl bg-card border border-border/60 p-5 hover:border-amber-500/50 hover:shadow-lg hover:shadow-amber-500/5 transition-all">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-lg bg-amber-500/10 text-amber-500 border border-amber-500/20 group-hover:scale-105 transition-transform">
-                    <Gift className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-sm text-foreground group-hover:text-amber-500 transition-colors flex items-center gap-1">
-                      Digital Gift Cards <ArrowUpRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Generate digital voucher codes for customer wallet topup
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Link>
-
-            <Link href="/loyalty/campaigns" className="group block">
-              <div className="h-full rounded-xl bg-card border border-border/60 p-5 hover:border-blue-500/50 hover:shadow-lg hover:shadow-blue-500/5 transition-all">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-lg bg-blue-500/10 text-blue-500 border border-blue-500/20 group-hover:scale-105 transition-transform">
-                    <Share2 className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-sm text-foreground group-hover:text-blue-500 transition-colors flex items-center gap-1">
-                      Promotional Campaigns <ArrowUpRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Bonus point multipliers, promo windows & referral bonuses
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Link>
-          </div>
-        </div>
-
-        {/* Data Tables Section */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Table 1: Top Reward Products */}
-          <Card className="border-border/60 shadow-sm">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-border/40 pb-4">
-              <div>
-                <CardTitle className="text-base font-bold flex items-center gap-2">
-                  <Package className="h-4 w-4 text-amber-500" /> Overridden Product Rules
-                </CardTitle>
-                <CardDescription className="text-xs mt-0.5">
-                  Products with explicit point override configurations
-                </CardDescription>
-              </div>
-              <Link href="/loyalty/product-rewards">
-                <Button size="sm" variant="ghost" className="text-xs hover:bg-amber-500/10 hover:text-amber-600">
-                  View All <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
-                </Button>
-              </Link>
-            </CardHeader>
-            <CardContent className="p-4">
-              <div className="space-y-3">
-                {data?.topRewardProducts && data.topRewardProducts.length > 0 ? (
-                  data.topRewardProducts.map((p: any) => (
-                    <div key={p.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/40 hover:bg-muted/70 transition-colors border border-border/30">
-                      <div>
-                        <div className="font-bold text-sm text-foreground">{p.name}</div>
-                        <div className="text-xs text-muted-foreground mt-0.5">Price: ₹{Number(p.basePrice).toLocaleString('en-IN')}</div>
-                      </div>
-                      <div className="text-right">
-                        <Badge className="bg-amber-500/15 text-amber-600 hover:bg-amber-500/20 border-amber-500/30">
-                          Earn {p.rewardPoints} Pts
-                        </Badge>
-                        <div className="text-[11px] text-muted-foreground mt-1">
-                          Max Redeem: <span className="font-semibold text-purple-600">{p.maxRedeemablePoints} Pts</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-8 text-muted-foreground text-xs">
-                    No custom product reward rules set yet.
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Table 2: Top Loyalty Customers */}
-          <Card className="border-border/60 shadow-sm">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-border/40 pb-4">
-              <div>
-                <CardTitle className="text-base font-bold flex items-center gap-2">
-                  <Users className="h-4 w-4 text-purple-500" /> Top Customer Balances
-                </CardTitle>
-                <CardDescription className="text-xs mt-0.5">
-                  Customers with highest reward points and active wallet funds
-                </CardDescription>
-              </div>
-              <Link href="/loyalty/points">
-                <Button size="sm" variant="ghost" className="text-xs hover:bg-purple-500/10 hover:text-purple-600">
-                  View All <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
-                </Button>
-              </Link>
-            </CardHeader>
-            <CardContent className="p-4">
-              <div className="space-y-3">
-                {data?.topCustomers && data.topCustomers.length > 0 ? (
-                  data.topCustomers.map((c: any) => (
-                    <div key={c.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/40 hover:bg-muted/70 transition-colors border border-border/30">
-                      <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-600 font-bold flex items-center justify-center text-xs">
-                          {c.name ? c.name.charAt(0).toUpperCase() : 'U'}
-                        </div>
-                        <div>
-                          <div className="font-bold text-sm text-foreground">{c.name || 'Customer'}</div>
-                          <div className="text-xs text-muted-foreground">{c.email}</div>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-500/30 font-bold">
-                          {c.rewardPointsBalance} Pts
-                        </Badge>
-                        <div className="text-[11px] text-emerald-600 font-semibold mt-1">
-                          Wallet: ₹{Number(c.walletBalance || 0).toFixed(2)}
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-8 text-muted-foreground text-xs">
-                    No customer points or wallet data logged yet.
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        {/* Quick actions */}
+        <Panel title="Quick actions" className="lg:col-span-5" delay={0.15} flush>
+          <ul className="divide-y divide-border/50">
+            {quickActions.map((a) => (
+              <li key={a.href}>
+                <Link href={a.href} className="group flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/40">
+                  <span className="rounded-lg border border-teal-500/20 bg-teal-500/10 p-2 text-teal-700 dark:text-teal-300">
+                    <a.icon className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="flex-1 text-sm font-medium text-foreground">{a.label}</span>
+                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-teal-700" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
       </div>
-    </AdminLayout>
+
+      {/* Rule priority explainer */}
+      <Panel title="Which reward rule applies?" description="When a customer buys something, the first matching rule wins" delay={0.2}>
+        <ol className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          {priority.map((p, i) => (
+            <motion.li
+              key={p.tier}
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.25 + i * 0.08 }}
+            >
+              <Link
+                href={p.href}
+                className="group flex h-full items-center gap-3 rounded-xl border border-border/60 p-3.5 transition-colors hover:border-teal-600/40 hover:bg-muted/30"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white">
+                  {p.tier}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                    <p.icon className="h-3.5 w-3.5 text-muted-foreground" />
+                    {p.label}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{p.hint}</p>
+                </div>
+                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-teal-700" />
+              </Link>
+            </motion.li>
+          ))}
+        </ol>
+      </Panel>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <Panel
+          title="Products with custom rules"
+          description="Products that override the default reward"
+          icon={Package}
+          flush
+          delay={0.25}
+          actions={
+            <Link href="/loyalty/product-rewards" className="inline-flex items-center gap-0.5 text-xs font-semibold text-teal-700 hover:text-teal-800 dark:text-teal-300">
+              View all <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          }
+        >
+          {loading ? (
+            <div className="space-y-2 p-5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-10 animate-pulse rounded-lg bg-muted" />
+              ))}
+            </div>
+          ) : data?.topRewardProducts?.length ? (
+            <ul className="divide-y divide-border/50">
+              {data.topRewardProducts.map((p: any) => (
+                <li key={p.id} className="flex items-center gap-3 px-5 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">{p.name}</p>
+                    <p className="text-xs text-muted-foreground">{inr(p.basePrice, 0)}</p>
+                  </div>
+                  <div className="text-right">
+                    <Pill tone="amber">Earn {pts(p.rewardPoints)}</Pill>
+                    <p className="mt-1 text-[11px] text-muted-foreground">Max redeem {pts(p.maxRedeemablePoints)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon={Package} title="No product rules yet" hint="All products are using category or global rules." />
+          )}
+        </Panel>
+
+        <Panel
+          title="Top customers"
+          description="Highest points and wallet balances"
+          icon={Users}
+          flush
+          delay={0.3}
+          actions={
+            <Link href="/loyalty/transactions" className="inline-flex items-center gap-0.5 text-xs font-semibold text-teal-700 hover:text-teal-800 dark:text-teal-300">
+              Ledger <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          }
+        >
+          {loading ? (
+            <div className="space-y-2 p-5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-10 animate-pulse rounded-lg bg-muted" />
+              ))}
+            </div>
+          ) : data?.topCustomers?.length ? (
+            <ul className="divide-y divide-border/50">
+              {data.topCustomers.map((c: any) => (
+                <li key={c.id} className="flex items-center gap-3 px-5 py-3">
+                  <Initial name={c.name} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">{c.name || 'Customer'}</p>
+                    <p className="truncate text-xs text-muted-foreground">{c.email}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-semibold text-foreground tabular-nums">{pts(c.rewardPointsBalance)}</p>
+                    <p className="text-[11px] text-muted-foreground tabular-nums">Wallet {inr(c.walletBalance)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon={Users} title="No customer balances yet" />
+          )}
+        </Panel>
+      </div>
+    </LoyaltyPage>
   );
 }
-

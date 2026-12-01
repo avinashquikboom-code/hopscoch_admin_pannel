@@ -3,6 +3,7 @@
 import { getImageUrl } from '@/lib/api';
 import { useState, useEffect } from 'react';
 import { AdminLayout } from '@/components/layout/admin-layout';
+import { PageHeader, ActionButton } from '@/components/ui/design-system';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -26,7 +27,7 @@ import {
   DollarSign,
   AlertCircle,
   Info
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
 
 const returnDetails = {
   id: 'RET-1234',
@@ -127,27 +128,31 @@ export default function ReturnDetailsPage({ params }: { params: any }) {
     <AdminLayout>
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon">
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <div>
-              <h1 className="text-3xl font-bold text-foreground">Return Details</h1>
-              <p className="text-muted-foreground mt-1">{returnDetails.id}</p>
+        <PageHeader
+          titlePart1="Return"
+          titlePart2="Details"
+          badgeText="Returns & Refunds"
+          subtitle={`Return Reference: ${returnDetails.id}`}
+          actions={
+            <div className="flex flex-wrap items-center gap-2.5">
+              <ActionButton
+                variant="outline"
+                size="sm"
+                icon={<ArrowLeft className="h-3.5 w-3.5" />}
+                onClick={() => window.history.back()}
+              >
+                Back
+              </ActionButton>
+              <Badge className={statusInfo.color}>
+                <statusInfo.icon className="h-3.5 w-3.5 mr-1" />
+                {statusInfo.label}
+              </Badge>
+              <ActionButton variant="outline" size="sm" icon={<Download className="h-3.5 w-3.5" />}>
+                Download
+              </ActionButton>
             </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Badge className={statusInfo.color}>
-              <statusInfo.icon className="h-4 w-4 mr-1" />
-              {statusInfo.label}
-            </Badge>
-            <Button variant="outline" size="sm">
-              <Download className="mr-2 h-4 w-4" />
-              Download
-            </Button>
-          </div>
-        </div>
+          }
+        />
 
         {/* Main Content */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

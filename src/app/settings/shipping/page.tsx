@@ -7,16 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { DataTable, type ColumnDef } from '@/components/ui/data-table';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Trash2, Globe, Save, Check } from 'lucide-react';
+import { Plus, Trash2, Globe, Save, Check } from '@/components/icons/fa-icons';
 import { PageHeader } from '@/components/layout/page-header';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -80,6 +73,61 @@ export default function SettingsShippingPage() {
     setRates(rates.filter((r) => r.id !== id));
   };
 
+  const rateColumns: ColumnDef<any>[] = [
+    {
+      accessorKey: 'zone',
+      header: 'Delivery Zone',
+      cell: ({ row }) => <span className="text-sm font-semibold text-foreground">{row.original.zone}</span>,
+    },
+    {
+      accessorKey: 'type',
+      header: 'Courier Service',
+      cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.type}</span>,
+    },
+    {
+      accessorKey: 'rate',
+      header: 'Flat Rate',
+      meta: { align: 'right' },
+      cell: ({ row }) => <span className="text-sm font-semibold text-foreground">${Number(row.original.rate).toFixed(2)}</span>,
+    },
+    {
+      accessorKey: 'freeThreshold',
+      header: 'Free Delivery Over',
+      meta: { align: 'right' },
+      cell: ({ row }) => <span className="text-sm text-muted-foreground">${Number(row.original.freeThreshold).toFixed(2)}</span>,
+    },
+    {
+      accessorKey: 'active',
+      header: 'Status',
+      meta: { align: 'center' },
+      cell: ({ row }) => (
+        <Badge
+          className={`rounded-full font-bold border-transparent px-2.5 py-0.5 text-xxs ${
+            row.original.active ? 'bg-teal-500/10 text-teal-600 dark:text-[#14b8a6]' : 'bg-zinc-500/10 text-zinc-500'
+          }`}
+        >
+          {row.original.active ? 'Active' : 'Disabled'}
+        </Badge>
+      ),
+    },
+    {
+      id: 'actions',
+      header: '',
+      meta: { headerClassName: 'w-16' },
+      cell: ({ row }) => (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Delete ${row.original.zone}`}
+          onClick={() => handleDelete(row.original.id)}
+          className="h-8 w-8 text-rose-500 hover:bg-rose-500/10 hover:text-rose-400 rounded-lg cursor-pointer transition-all active:scale-[0.96]"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      ),
+    },
+  ];
+
   const handleSave = async () => {
     try {
       const res = await fetch(`${API_BASE}/api/settings/shipping`, {
@@ -132,51 +180,7 @@ export default function SettingsShippingPage() {
           </CardHeader>
           <CardContent className="p-6">
             <div className="border border-border/20 rounded-md overflow-hidden">
-              <Table>
-                <TableHeader className="bg-muted/40">
-                  <TableRow className="border-b border-border/20">
-                    <TableHead className="font-semibold text-xs text-muted-foreground uppercase tracking-wider h-11">Delivery Zone</TableHead>
-                    <TableHead className="font-semibold text-xs text-muted-foreground uppercase tracking-wider h-11">Courier Service</TableHead>
-                    <TableHead className="font-semibold text-xs text-muted-foreground uppercase tracking-wider h-11 text-right">Flat Rate</TableHead>
-                    <TableHead className="font-semibold text-xs text-muted-foreground uppercase tracking-wider h-11 text-right">Free Delivery Over</TableHead>
-                    <TableHead className="font-semibold text-xs text-muted-foreground uppercase tracking-wider h-11 text-center">Status</TableHead>
-                    <TableHead className="w-16 h-11"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  <AnimatePresence initial={false}>
-                    {rates.map((r) => (
-                      <TableRow key={r.id} className="hover:bg-muted/20 border-b border-border/20 transition-colors">
-                        <TableCell className="font-semibold text-sm text-foreground py-3.5">{r.zone}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground py-3.5">{r.type}</TableCell>
-                        <TableCell className="text-right text-sm font-semibold text-foreground py-3.5">${r.rate.toFixed(2)}</TableCell>
-                        <TableCell className="text-right text-sm text-muted-foreground py-3.5">${r.freeThreshold.toFixed(2)}</TableCell>
-                        <TableCell className="text-center py-3.5">
-                          <Badge
-                            className={`rounded-full font-bold border-transparent px-2.5 py-0.5 text-xxs ${
-                              r.active 
-                                ? 'bg-teal-500/10 text-teal-600 dark:text-[#14b8a6]' 
-                                : 'bg-zinc-500/10 text-zinc-500'
-                            }`}
-                          >
-                            {r.active ? 'Active' : 'Disabled'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="py-3.5">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(r.id)}
-                            className="h-8 w-8 text-rose-500 hover:bg-rose-500/10 hover:text-rose-400 rounded-lg cursor-pointer transition-all active:scale-[0.96]"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </AnimatePresence>
-                </TableBody>
-              </Table>
+              <DataTable columns={rateColumns} data={rates} loading={loading} pageSize={false} empty="No delivery zones configured yet." />
             </div>
           </CardContent>
         </Card>

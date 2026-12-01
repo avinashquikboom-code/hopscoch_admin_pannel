@@ -70,7 +70,7 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
 
 
 function authHeaders(): HeadersInit {
@@ -97,7 +97,7 @@ function normalizeCollection(raw: any) {
 const collectionTypes = {
   summer: { label: 'Summer', color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
   winter: { label: 'Winter', color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
-  festival: { label: 'Festival', color: 'bg-violet-500/10 text-violet-500 border-violet-500/20' },
+  festival: { label: 'Festival', color: 'bg-teal-500/10 text-teal-500 border-teal-500/20' },
   luxury: { label: 'Luxury', color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
   featured: { label: 'Featured', color: 'bg-[#14b8a6]/10 text-[#14b8a6] border-[#14b8a6]/20' },
   custom: { label: 'Custom', color: 'bg-gray-500/10 text-gray-500 border-gray-500/20' },
@@ -106,8 +106,8 @@ const collectionTypes = {
 const collectionGradients = [
   'from-amber-400 to-orange-500 text-white',
   'from-blue-400 to-cyan-500 text-white',
-  'from-violet-400 to-purple-500 text-white',
-  'from-rose-400 to-pink-500 text-white',
+  'from-teal-400 to-teal-500 text-white',
+  'from-rose-400 to-sky-500 text-white',
 ];
 
 export default function CollectionsPage() {
@@ -286,13 +286,13 @@ export default function CollectionsPage() {
           </Card>
 
           <Card className="border-border/30 rounded-xl bg-card/60 backdrop-blur-md hover:shadow-md transition-all duration-300 relative overflow-hidden group">
-            <div className="absolute -top-12 -right-12 w-24 h-24 rounded-full bg-gradient-to-br from-violet-500/5 to-purple-500/5 blur-xl opacity-50 group-hover:scale-150 transition-all" />
+            <div className="absolute -top-12 -right-12 w-24 h-24 rounded-full bg-gradient-to-br from-teal-500/5 to-teal-500/5 blur-xl opacity-50 group-hover:scale-150 transition-all" />
             <CardContent className="p-6 flex items-center justify-between">
               <div>
                 <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Total Products Curated</span>
-                <h3 className="text-3xl font-black text-foreground tracking-tight mt-2 text-violet-500">{stats.totalProductsMapped} SKUs</h3>
+                <h3 className="text-3xl font-black text-foreground tracking-tight mt-2 text-teal-500">{stats.totalProductsMapped} SKUs</h3>
               </div>
-              <div className="h-12 w-12 rounded-lg bg-violet-500/10 flex items-center justify-center text-violet-500">
+              <div className="h-12 w-12 rounded-lg bg-teal-500/10 flex items-center justify-center text-teal-500">
                 <Package className="h-5.5 w-5.5" />
               </div>
             </CardContent>
@@ -505,7 +505,7 @@ export default function CollectionsPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1.5 col-span-2">
                     <Label htmlFor="slug" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">URL Slug</Label>
                     <div className="relative">

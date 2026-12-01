@@ -2,43 +2,66 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { 
-  LayoutDashboard, 
-  Package, 
-  ShoppingBag, 
-  Image as ImageIcon, 
-  Settings, 
-  Languages, 
-  DollarSign, 
-  BarChart3, 
-  User,
+import {
+  Activity,
+  ArrowUpDown,
+  Award,
+  Banknote,
+  BarChart2,
+  BarChart3,
+  Bell,
+  Box,
+  Building2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
-  Sparkles,
+  Coins,
   CreditCard,
-  Truck,
+  DollarSign,
+  FileText,
+  Film,
+  Flame,
+  FolderTree,
+  Gift,
+  Globe,
+  Grid3X3,
+  Image as ImageIcon,
+  Languages,
+  Layers,
+  LayoutDashboard,
   LogOut,
   MapPin,
-  Zap,
-  FileText,
-  RefreshCcw,
-  Receipt,
-  BarChart2,
-  Box,
-  Radio,
-  SlidersHorizontal,
-  Home,
+  Package,
   Palette,
-  Ruler,
+  Percent,
+  Radio,
+  Receipt,
+  RefreshCcw,
+  RotateCcw,
+  Settings,
+  Share2,
+  ShieldCheck,
+  Ship,
+  ShoppingBag,
+  ShoppingCart,
+  Sliders,
+  SlidersHorizontal,
+  Sparkles,
+  Star,
+  Tag,
+  Ticket,
   Trash2,
-} from 'lucide-react';
+  Truck,
+  Users,
+  Wallet,
+  Zap,
+} from '@/components/icons/fa-icons';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 
-// Menu item interface
 interface SubItem {
   name: string;
   href: string;
@@ -50,6 +73,115 @@ interface MenuGroup {
   icon: React.ComponentType<{ className?: string }>;
   items: SubItem[];
 }
+
+const MENU_GROUPS: MenuGroup[] = [
+  {
+    name: 'Catalog',
+    icon: Package,
+    items: [
+      { name: 'Products', href: '/products', icon: Package },
+      { name: 'Varient', href: '/colors-sizes', icon: Palette },
+      { name: 'Categories', href: '/categories', icon: FolderTree },
+      { name: 'Sub Categories', href: '/sub-categories', icon: Layers },
+      { name: 'Brands', href: '/brands', icon: Award },
+      { name: 'Collections', href: '/collections', icon: Grid3X3 },
+      { name: 'Inventory', href: '/inventory', icon: Box },
+      { name: 'Warehouses', href: '/inventory/warehouses', icon: Building2 },
+    ],
+  },
+  {
+    name: 'Sales',
+    icon: ShoppingBag,
+    items: [
+      { name: 'Orders', href: '/orders', icon: ShoppingCart },
+      { name: 'Returns', href: '/returns', icon: RotateCcw },
+      { name: 'Customers', href: '/customers', icon: Users },
+      { name: 'Reviews', href: '/reviews', icon: Star },
+      { name: 'Coupons', href: '/coupons', icon: Ticket },
+    ],
+  },
+  {
+    name: 'Marketing',
+    icon: ImageIcon,
+    items: [
+      { name: 'Play, Posts & Stories', href: '/content', icon: Film },
+      { name: 'Banners', href: '/banners', icon: ImageIcon },
+      { name: 'Notifications', href: '/notifications', icon: Bell },
+    ],
+  },
+  {
+    name: 'Analytics',
+    icon: BarChart3,
+    items: [
+      { name: 'Dashboard Analytics', href: '/dashboard', icon: Activity },
+      { name: 'Reports', href: '/reports', icon: BarChart2 },
+    ],
+  },
+  {
+    name: 'Shipping',
+    icon: Truck,
+    items: [
+      { name: 'Dashboard', href: '/shipping', icon: LayoutDashboard },
+      { name: 'Partners', href: '/shipping/partners', icon: Truck },
+      { name: 'Charges', href: '/shipping/charges', icon: DollarSign },
+      { name: 'Zones', href: '/shipping/zones', icon: Globe },
+      { name: 'Delivery Methods', href: '/shipping/delivery-methods', icon: Ship },
+      { name: 'Pincode', href: '/shipping/pincode', icon: MapPin },
+      { name: 'Free Shipping', href: '/shipping/free-shipping', icon: Zap },
+      { name: 'COD Settings', href: '/shipping/cod', icon: Banknote },
+      { name: 'Packaging', href: '/shipping/packaging', icon: Box },
+      { name: 'Tracking', href: '/shipping/tracking', icon: Radio },
+      { name: 'Reports', href: '/shipping/reports', icon: BarChart2 },
+      { name: 'Settings', href: '/shipping/settings', icon: SlidersHorizontal },
+    ],
+  },
+  {
+    name: 'Payments',
+    icon: CreditCard,
+    items: [
+      { name: 'Dashboard', href: '/payments', icon: LayoutDashboard },
+      { name: 'Transactions', href: '/payments/transactions', icon: ArrowUpDown },
+      { name: 'Payment Methods', href: '/payments/methods', icon: CreditCard },
+      { name: 'Gateway', href: '/payments/gateway', icon: ShieldCheck },
+      { name: 'Refunds', href: '/payments/refunds', icon: RefreshCcw },
+      { name: 'Invoices', href: '/payments/invoices', icon: FileText },
+      { name: 'Taxes', href: '/payments/taxes', icon: Receipt },
+      { name: 'Reports', href: '/payments/reports', icon: BarChart2 },
+      { name: 'Analytics', href: '/payments/analytics', icon: BarChart3 },
+      { name: 'Settings', href: '/payments/settings', icon: SlidersHorizontal },
+    ],
+  },
+  {
+    name: 'Loyalty & Rewards',
+    icon: Sparkles,
+    items: [
+      { name: 'Dashboard', href: '/loyalty', icon: LayoutDashboard },
+      { name: 'Wallet', href: '/loyalty/wallet', icon: Wallet },
+      { name: 'Reward Points', href: '/loyalty/points', icon: Coins },
+      { name: 'Reward Rules', href: '/loyalty/rules', icon: Sliders },
+      { name: 'Product Rewards', href: '/loyalty/product-rewards', icon: Gift },
+      { name: 'Category Rewards', href: '/loyalty/category-rewards', icon: Tag },
+      { name: 'Cashback', href: '/loyalty/cashback', icon: Percent },
+      { name: 'Referral', href: '/loyalty/referral', icon: Share2 },
+      { name: 'Campaigns', href: '/loyalty/campaigns', icon: Flame },
+      { name: 'Gift Cards', href: '/loyalty/gift-cards', icon: CreditCard },
+      { name: 'Transactions', href: '/loyalty/transactions', icon: ArrowUpDown },
+      { name: 'Reports', href: '/loyalty/reports', icon: BarChart2 },
+      { name: 'Settings', href: '/loyalty/settings', icon: Settings },
+    ],
+  },
+  {
+    name: 'Settings',
+    icon: Settings,
+    items: [
+      { name: 'General Settings', href: '/settings', icon: Settings },
+      { name: 'Languages, Currencies & Countries', href: '/settings/languages', icon: Languages },
+      { name: 'Integrations', href: '/settings/integrations', icon: SlidersHorizontal },
+      { name: 'Legal Policies', href: '/settings/policies', icon: FileText },
+      { name: 'Reset Store Data', href: '/settings/reset', icon: Trash2 },
+    ],
+  },
+];
 
 export function Sidebar({
   collapsed,
@@ -77,24 +209,29 @@ export function Sidebar({
     'Loyalty & Rewards': true,
     Settings: true,
   });
-  const [user, setUser] = useState<{ firstName: string; lastName: string; email: string } | null>(null);
+  const [user, setUser] = useState<{
+    firstName: string;
+    lastName: string;
+    email: string;
+  } | null>(null);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('user');
-      if (stored) {
-        try {
-          setUser(JSON.parse(stored));
-        } catch (e) {
-          console.error(e);
-        }
+    if (typeof window === 'undefined') return;
+    const stored = localStorage.getItem('user');
+    if (!stored) return;
+    const id = requestAnimationFrame(() => {
+      try {
+        setUser(JSON.parse(stored));
+      } catch (e) {
+        console.error(e);
       }
-    }
+    });
+    return () => cancelAnimationFrame(id);
   }, []);
 
   useEffect(() => {
     if (!pathname) return;
-    groups.forEach((group) => {
+    MENU_GROUPS.forEach((group) => {
       const isMatch = group.items.some(
         (item) => pathname === item.href || pathname.startsWith(item.href + '/')
       );
@@ -118,116 +255,6 @@ export function Sidebar({
     }));
   };
 
-  const groups: MenuGroup[] = [
-    {
-      name: 'Catalog',
-      icon: Package,
-      items: [
-        { name: 'Products', href: '/products' },
-        { name: 'Varient', href: '/colors-sizes' },
-        { name: 'Categories', href: '/categories' },
-        { name: 'Sub Categories', href: '/sub-categories' },
-        { name: 'Brands', href: '/brands' },
-        { name: 'Collections', href: '/collections' },
-        { name: 'Inventory', href: '/inventory' },
-        { name: 'Warehouses', href: '/inventory/warehouses' },
-      ],
-    },
-    {
-      name: 'Sales',
-      icon: ShoppingBag,
-      items: [
-        { name: 'Orders', href: '/orders' },
-        { name: 'Returns', href: '/returns' },
-        { name: 'Customers', href: '/customers' },
-        { name: 'Reviews', href: '/reviews' },
-        { name: 'Coupons', href: '/coupons' },
-      ],
-    },
-    {
-      name: 'Marketing',
-      icon: ImageIcon,
-      items: [
-        { name: 'Play, Posts & Stories', href: '/content' },
-        { name: 'Banners', href: '/banners' },
-        { name: 'Notifications', href: '/notifications' },
-      ],
-    },
-
-    {
-      name: 'Analytics',
-      icon: BarChart3,
-      items: [
-        { name: 'Dashboard Analytics', href: '/dashboard' },
-        { name: 'Reports', href: '/reports' },
-      ],
-    },
-    {
-      name: 'Shipping',
-      icon: Truck,
-      items: [
-        { name: 'Dashboard', href: '/shipping' },
-        { name: 'Partners', href: '/shipping/partners' },
-        { name: 'Charges', href: '/shipping/charges' },
-        { name: 'Zones', href: '/shipping/zones' },
-        { name: 'Delivery Methods', href: '/shipping/delivery-methods' },
-        { name: 'Pincode', href: '/shipping/pincode', icon: MapPin },
-        { name: 'Free Shipping', href: '/shipping/free-shipping', icon: Zap },
-        { name: 'COD Settings', href: '/shipping/cod' },
-        { name: 'Packaging', href: '/shipping/packaging', icon: Box },
-        { name: 'Tracking', href: '/shipping/tracking', icon: Radio },
-        { name: 'Reports', href: '/shipping/reports', icon: BarChart2 },
-        { name: 'Settings', href: '/shipping/settings', icon: SlidersHorizontal },
-      ],
-    },
-    {
-      name: 'Payments',
-      icon: CreditCard,
-      items: [
-        { name: 'Dashboard', href: '/payments' },
-        { name: 'Transactions', href: '/payments/transactions' },
-        { name: 'Payment Methods', href: '/payments/methods' },
-        { name: 'Gateway', href: '/payments/gateway' },
-        { name: 'Refunds', href: '/payments/refunds', icon: RefreshCcw },
-        { name: 'Invoices', href: '/payments/invoices', icon: FileText },
-        { name: 'Taxes', href: '/payments/taxes', icon: Receipt },
-        { name: 'Reports', href: '/payments/reports', icon: BarChart2 },
-        { name: 'Analytics', href: '/payments/analytics', icon: BarChart3 },
-        { name: 'Settings', href: '/payments/settings', icon: SlidersHorizontal },
-      ],
-    },
-    {
-      name: 'Loyalty & Rewards',
-      icon: Sparkles,
-      items: [
-        { name: 'Dashboard', href: '/loyalty' },
-        { name: 'Wallet', href: '/loyalty/wallet' },
-        { name: 'Reward Points', href: '/loyalty/points' },
-        { name: 'Reward Rules', href: '/loyalty/rules' },
-        { name: 'Product Rewards', href: '/loyalty/product-rewards' },
-        { name: 'Category Rewards', href: '/loyalty/category-rewards' },
-        { name: 'Cashback', href: '/loyalty/cashback' },
-        { name: 'Referral', href: '/loyalty/referral' },
-        { name: 'Campaigns', href: '/loyalty/campaigns' },
-        { name: 'Gift Cards', href: '/loyalty/gift-cards' },
-        { name: 'Transactions', href: '/loyalty/transactions' },
-        { name: 'Reports', href: '/loyalty/reports' },
-        { name: 'Settings', href: '/loyalty/settings' },
-      ],
-    },
-    {
-      name: 'Settings',
-      icon: Settings,
-      items: [
-        { name: 'General Settings', href: '/settings', icon: Settings },
-        { name: 'Languages, Currencies & Countries', href: '/settings/languages', icon: Languages },
-        { name: 'Integrations', href: '/settings/integrations', icon: SlidersHorizontal },
-        { name: 'Legal Policies', href: '/settings/policies', icon: FileText },
-        { name: 'Reset Store Data', href: '/settings/reset', icon: Trash2 },
-      ],
-    },
-  ];
-
   const handleNavClick = () => {
     if (breakpoint === 'mobile') {
       onMobileClose?.();
@@ -236,12 +263,12 @@ export function Sidebar({
 
   const sidebarAnimate = () => {
     if (breakpoint === 'mobile') {
-      return { width: 250, x: mobileOpen ? 0 : -250 };
+      return { width: 256, x: mobileOpen ? 0 : -256 };
     }
     if (breakpoint === 'tablet') {
       return { width: 70, x: 0 };
     }
-    return { width: effectiveCollapsed ? 70 : 250, x: 0 };
+    return { width: effectiveCollapsed ? 70 : 256, x: 0 };
   };
 
   return (
@@ -249,211 +276,267 @@ export function Sidebar({
       {breakpoint === 'mobile' && mobileOpen && (
         <button
           type="button"
-          className="fixed inset-0 z-30 bg-black/50 md:hidden cursor-default"
+          className="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-[2px] md:hidden cursor-default"
           onClick={onMobileClose}
           aria-label="Close navigation menu"
         />
       )}
-    <motion.aside
-      initial={false}
-      animate={sidebarAnimate()}
-      transition={{ duration: 0.25, ease: [0.25, 0.1, 0.25, 1] }}
-      className="fixed left-0 top-0 z-40 h-screen bg-background border-r border-border flex flex-col select-none max-h-[100dvh]"
-    >
-      {/* Brand Header */}
-      <div className="flex h-16 items-center justify-between px-4 border-b border-border">
-        <AnimatePresence mode="wait">
-          {!effectiveCollapsed ? (
-            <motion.div
-              initial={{ opacity: 0, x: -8 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -8 }}
-              className="flex items-center gap-2"
-            >
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-background border border-border p-1">
-                <img src="/logo.png" alt="Logo" className="h-6 w-6 object-contain" />
-              </div>
-              <span className="text-xs font-bold text-foreground tracking-tight">
-                FCI Seller
-              </span>
-            </motion.div>
-          ) : (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              className="mx-auto"
-            >
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-background border border-border p-1">
-                <img src="/logo.png" alt="Logo" className="h-6 w-6 object-contain" />
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {!effectiveCollapsed && !forceIconOnly && (
+      <motion.aside
+        initial={false}
+        animate={sidebarAnimate()}
+        transition={{ duration: 0.24, ease: [0.25, 0.1, 0.25, 1] }}
+        className="fixed left-0 top-0 z-40 h-screen max-h-[100dvh] bg-white border-r border-slate-200/90 flex flex-col select-none shadow-[4px_0_24px_-12px_rgba(15,23,42,0.08)]"
+      >
+        {/* Top-edge Collapse / Expand Toggle (desktop) */}
+        {!forceIconOnly && breakpoint !== 'mobile' && (
           <button
+            type="button"
             onClick={onToggle}
-            className="rounded-md p-2 min-h-11 min-w-11 flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-all cursor-pointer"
+            aria-label={effectiveCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="absolute -right-3.5 top-4 z-50 flex h-7 w-7 items-center justify-center rounded-full bg-white border border-slate-200 text-slate-500 shadow-sm hover:border-[#0F766E]/40 hover:text-[#0F766E] hover:shadow transition-all cursor-pointer"
           >
-            <ChevronLeft className="h-4 w-4" />
+            {effectiveCollapsed ? (
+              <ChevronRight className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronLeft className="h-3.5 w-3.5" />
+            )}
           </button>
         )}
-      </div>
 
-      {/* Navigation List */}
-      <ScrollArea className="flex-1 px-3 py-4 space-y-1">
-        {/* Direct Link - Dashboard */}
-        <div className="space-y-1 mb-4">
-          <Link
-            href="/dashboard"
-            onClick={handleNavClick}
-            className={cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2.5 min-h-11 text-sm font-medium transition-all',
-              pathname === '/dashboard'
-                ? 'bg-primary/10 text-primary'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+        {/* Brand Header */}
+        <div className="flex h-16 items-center justify-between px-3.5 border-b border-slate-100 shrink-0">
+          <AnimatePresence mode="wait">
+            {!effectiveCollapsed ? (
+              <motion.div
+                key="brand-expanded"
+                initial={{ opacity: 0, x: -8 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -8 }}
+                className="flex items-center gap-2.5 min-w-0"
+              >
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50/80 border border-teal-200/70 p-1.5 shrink-0">
+                  <Image src="/logo.png" alt="FCI Seller Logo" width={24} height={24} className="h-6 w-6 object-contain" />
+                </div>
+                <div className="min-w-0">
+                  <span className="block text-xs font-bold text-slate-900 tracking-[0.14em] uppercase truncate">
+                    FCI Seller
+                  </span>
+                  <span className="block text-[10px] font-medium text-slate-400 truncate">
+                    Admin Console
+                  </span>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="brand-collapsed"
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.85 }}
+                className="mx-auto"
+              >
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50/80 border border-teal-200/70 p-1.5">
+                  <Image src="/logo.png" alt="FCI Seller Logo" width={24} height={24} className="h-6 w-6 object-contain" />
+                </div>
+              </motion.div>
             )}
-          >
-            <LayoutDashboard className="h-4 w-4 flex-shrink-0" />
-            {!effectiveCollapsed && <span>Dashboard</span>}
-          </Link>
+          </AnimatePresence>
         </div>
 
-        {/* Collapsible Groups */}
-        <div className="space-y-1">
-          {groups.map((group) => {
-            const isOpen = openGroups[group.name];
-            const isGroupActive = group.items.some((item) => pathname === item.href || pathname?.startsWith(item.href + '/'));
-            const GroupIcon = group.icon;
+        {/* Navigation List */}
+        <ScrollArea className="flex-1 px-3 py-3.5 space-y-1">
+          {/* Primary Dashboard Link */}
+          <div className="mb-3">
+            <Link
+              href="/dashboard"
+              onClick={handleNavClick}
+              title={effectiveCollapsed ? 'Dashboard' : undefined}
+              className={cn(
+                'flex items-center gap-3 rounded-xl px-3 py-2.5 min-h-11 text-sm font-medium transition-all',
+                effectiveCollapsed && 'justify-center px-0',
+                pathname === '/dashboard'
+                  ? 'bg-[#0F766E] text-white shadow-sm shadow-[#0F766E]/25'
+                  : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
+              )}
+            >
+              <LayoutDashboard className="h-4 w-4 flex-shrink-0" />
+              {!effectiveCollapsed && <span>Dashboard</span>}
+            </Link>
+          </div>
 
-            return (
-              <div key={group.name} className="space-y-0.5">
-                {/* Group Header Trigger */}
-                <button
-                  onClick={() => !effectiveCollapsed && toggleGroup(group.name)}
-                  className={cn(
-                    'w-full flex items-center justify-between rounded-lg px-3 py-2.5 min-h-11 text-sm font-medium transition-all text-left',
-                    isGroupActive
-                      ? 'text-primary bg-primary/5'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                    effectiveCollapsed && 'cursor-default justify-center'
-                  )}
-                >
-                  <div className="flex items-center gap-3">
-                    <GroupIcon className="h-4 w-4 flex-shrink-0" />
-                    {!effectiveCollapsed && <span>{group.name}</span>}
-                  </div>
-                  {!effectiveCollapsed && (
-                    <ChevronDown className={cn("h-3.5 w-3.5 transition-transform text-muted-foreground", isOpen && "rotate-180")} />
-                  )}
-                </button>
+          {!effectiveCollapsed && (
+            <p className="px-3 pt-1 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+              Management
+            </p>
+          )}
 
-                {/* Sub Items Accordion */}
-                <AnimatePresence initial={false}>
-                  {((isOpen && !effectiveCollapsed) || (effectiveCollapsed && isGroupActive)) && (
-                    <motion.div
-                      initial={effectiveCollapsed ? false : { height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.15, ease: 'easeOut' }}
-                      className="overflow-hidden"
-                    >
-                      <div className={cn("space-y-0.5 pl-2 mt-0.5", !effectiveCollapsed ? "ml-4" : "ml-2")}>
-                        {group.items.map((item) => {
-                          const isActive = pathname === item.href;
-                          const ItemIcon = item.icon;
-                          return (
-                            <Link
-                              key={item.href}
-                              href={item.href}
-                              onClick={handleNavClick}
-                              className={cn(
-                                'flex items-center gap-3 rounded-lg px-3 py-2.5 min-h-11 text-xs font-medium transition-all',
-                                isActive
-                                  ? 'text-primary bg-primary/5'
-                                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-                              )}
-                            >
-                              {ItemIcon && <ItemIcon className="h-3.5 w-3.5 flex-shrink-0" />}
-                              {!effectiveCollapsed && <span>{item.name}</span>}
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+          {/* Collapsible Groups */}
+          <div className="space-y-1">
+            {MENU_GROUPS.map((group) => {
+              const isOpen = openGroups[group.name];
+              const isGroupActive = group.items.some(
+                (item) => pathname === item.href || pathname?.startsWith(item.href + '/')
+              );
+              const GroupIcon = group.icon;
+
+              return (
+                <div key={group.name} className="space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => !effectiveCollapsed && toggleGroup(group.name)}
+                    title={effectiveCollapsed ? group.name : undefined}
+                    className={cn(
+                      'w-full flex items-center justify-between rounded-xl px-2.5 py-2 min-h-10 text-sm font-medium transition-all text-left cursor-pointer',
+                      isGroupActive
+                        ? 'text-[#0F766E] bg-teal-50/80'
+                        : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',
+                      effectiveCollapsed && 'cursor-default justify-center px-0'
+                    )}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={cn(
+                          'flex h-7 w-7 items-center justify-center rounded-lg shrink-0 transition-colors',
+                          isGroupActive
+                            ? 'bg-[#0F766E]/12 text-[#0F766E]'
+                            : 'bg-slate-100/80 text-slate-500'
+                        )}
+                      >
+                        <GroupIcon className="h-3.5 w-3.5" />
+                      </span>
+                      {!effectiveCollapsed && (
+                        <span className="truncate">{group.name}</span>
+                      )}
+                    </div>
+                    {!effectiveCollapsed && (
+                      <ChevronDown
+                        className={cn(
+                          'h-3.5 w-3.5 transition-transform duration-200 text-slate-400 shrink-0',
+                          isOpen && 'rotate-180 text-[#0F766E]'
+                        )}
+                      />
+                    )}
+                  </button>
+
+                  {/* Sub Items Accordion */}
+                  <AnimatePresence initial={false}>
+                    {((isOpen && !effectiveCollapsed) ||
+                      (effectiveCollapsed && isGroupActive)) && (
+                      <motion.div
+                        initial={effectiveCollapsed ? false : { height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.16, ease: 'easeOut' }}
+                        className="overflow-hidden"
+                      >
+                        <div
+                          className={cn(
+                            'space-y-0.5 mt-0.5',
+                            !effectiveCollapsed
+                              ? 'ml-5 pl-2.5 border-l border-slate-200/90'
+                              : 'pl-1'
+                          )}
+                        >
+                          {group.items.map((item) => {
+                            const isActive = pathname === item.href;
+                            const ItemIcon = item.icon;
+                            return (
+                              <Link
+                                key={item.href}
+                                href={item.href}
+                                onClick={handleNavClick}
+                                title={effectiveCollapsed ? item.name : undefined}
+                                className={cn(
+                                  'flex items-center gap-2.5 rounded-lg px-2.5 py-2 min-h-9 text-xs font-medium transition-all',
+                                  effectiveCollapsed && 'justify-center px-0',
+                                  isActive
+                                    ? 'text-[#0F766E] bg-teal-50 font-semibold'
+                                    : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/60'
+                                )}
+                              >
+                                {ItemIcon ? (
+                                  <ItemIcon className="h-3.5 w-3.5 flex-shrink-0" />
+                                ) : (
+                                  !effectiveCollapsed && (
+                                    <span
+                                      className={cn(
+                                        'h-1.5 w-1.5 rounded-full shrink-0 transition-colors',
+                                        isActive ? 'bg-[#0F766E]' : 'bg-slate-300'
+                                      )}
+                                    />
+                                  )
+                                )}
+                                {!effectiveCollapsed && (
+                                  <span className="truncate">{item.name}</span>
+                                )}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Logout */}
+          <div className="space-y-1 pt-4 mt-4 border-t border-slate-100">
+            <Link
+              href="/login"
+              onClick={handleNavClick}
+              title={effectiveCollapsed ? 'Logout' : undefined}
+              className={cn(
+                'flex items-center gap-3 rounded-xl px-3 py-2.5 min-h-10 text-sm font-medium transition-all text-rose-600 hover:bg-rose-50 cursor-pointer',
+                effectiveCollapsed && 'justify-center px-0'
+              )}
+            >
+              <LogOut className="h-4 w-4 flex-shrink-0" />
+              {!effectiveCollapsed && <span>Logout</span>}
+            </Link>
+          </div>
+        </ScrollArea>
+
+        {/* User Info Footer */}
+        {!effectiveCollapsed && (
+          <div className="border-t border-slate-100 p-3 shrink-0">
+            <div className="flex items-center gap-3 rounded-xl bg-slate-50/90 border border-slate-200/70 p-2.5">
+              <div className="relative flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#0F766E] to-[#14B8A6] text-white font-bold text-xs flex-shrink-0 shadow-xs">
+                {getInitials()}
+                <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
               </div>
-            );
-          })}
-        </div>
-
-        {/* Admin Profile & Logout direct sections */}
-        <div className="space-y-1 pt-4 mt-4 border-t border-border">
-          <Link
-            href="/profile"
-            onClick={handleNavClick}
-            className={cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2.5 min-h-11 text-sm font-medium transition-all',
-              pathname === '/profile'
-                ? 'bg-primary/10 text-primary'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-            )}
-          >
-            <User className="h-4 w-4 flex-shrink-0" />
-            {!effectiveCollapsed && <span>Admin Profile</span>}
-          </Link>
-
-          <Link
-            href="/login"
-            onClick={handleNavClick}
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 min-h-11 text-sm font-medium transition-all text-destructive hover:bg-destructive/10 cursor-pointer"
-          >
-            <LogOut className="h-4 w-4 flex-shrink-0" />
-            {!effectiveCollapsed && <span>Logout</span>}
-          </Link>
-        </div>
-      </ScrollArea>
-
-      {/* Collapse Trigger when Collapsed (desktop only) */}
-      {effectiveCollapsed && !forceIconOnly && (
-        <div className="flex justify-center p-3 border-t border-border">
-          <button
-            onClick={onToggle}
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-all cursor-pointer"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {/* User Info Footer */}
-      {!effectiveCollapsed && (
-        <div className="border-t border-border p-4 bg-muted/50">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#14b8a6] to-[#0f766e] text-black font-bold text-xs flex-shrink-0">
-              {getInitials()}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-foreground truncate">
-                {user ? `${user.firstName} ${user.lastName}`.trim() || 'Admin User' : 'Admin User'}
-              </p>
-              <p className="text-xs text-muted-foreground truncate">
-                {user?.email || 'admin@fciseller.com'}
-              </p>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold text-slate-900 truncate">
+                  {user
+                    ? `${user.firstName} ${user.lastName}`.trim() || 'Admin User'
+                    : 'Admin User'}
+                </p>
+                <p className="text-[11px] text-slate-500 truncate">
+                  {user?.email || 'admin@fciseller.com'}
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      )}
-    </motion.aside>
+        )}
+      </motion.aside>
     </>
   );
 }
 
-function ScrollArea({ children, className }: { children: React.ReactNode; className?: string }) {
+function ScrollArea({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <div className={cn('overflow-y-auto scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent hover:scrollbar-thumb-slate-600', className)}>
+    <div
+      className={cn(
+        'overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent hover:scrollbar-thumb-slate-300',
+        className
+      )}
+    >
       {children}
     </div>
   );

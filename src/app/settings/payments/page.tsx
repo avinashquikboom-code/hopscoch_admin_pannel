@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CreditCard, Smartphone, Truck, ShieldCheck, Check, Save } from 'lucide-react';
+import { CreditCard, Smartphone, Truck, ShieldCheck, Check, Save } from '@/components/icons/fa-icons';
 import { PageHeader } from '@/components/layout/page-header';
 
 interface GatewayToggleProps {

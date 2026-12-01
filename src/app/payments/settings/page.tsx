@@ -1,14 +1,24 @@
 'use client';
 
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { AdminLayout } from '@/components/layout/admin-layout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import {
+  ActionButton,
+  PageHeader,
+  SectionHeader,
+  StandardCard,
+} from '@/components/ui/design-system';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { DollarSign, FileText, RefreshCcw, Clock, SlidersHorizontal, Shield } from 'lucide-react';
-import { PageHeader } from '@/components/layout/page-header';
+import {
+  Check,
+  Clock,
+  DollarSign,
+  Shield,
+  SlidersHorizontal,
+} from '@/components/icons/fa-icons';
+import { toast } from '@/components/ui/toast';
 
 export default function PaymentSettingsPage() {
   const [saved, setSaved] = useState(false);
@@ -25,114 +35,191 @@ export default function PaymentSettingsPage() {
     saveCard: true,
   });
 
-  const update = (key: string, val: string | boolean) => setSettings(s => ({ ...s, [key]: val }));
-  const handleSave = () => { setSaved(true); setTimeout(() => setSaved(false), 2500); };
+  const update = (key: string, val: string | boolean) =>
+    setSettings((s) => ({ ...s, [key]: val }));
+
+  const handleSave = () => {
+    setSaved(true);
+    toast.success('Payment settings saved');
+    setTimeout(() => setSaved(false), 2500);
+  };
 
   return (
     <AdminLayout>
-      <div className="space-y-8 pb-12">
+      <div className="space-y-6 pb-12">
         <PageHeader
           titlePart1="Payment"
           titlePart2="Global Settings"
           badgeText="Finance Command Center"
-          subtitle="Configure global payment preferences for your store."
-
+          subtitle="Configure default currency, invoice automation, retry policies, and checkout timeouts."
+          icon={<SlidersHorizontal className="h-5 w-5" />}
           actions={
-            <Button onClick={handleSave} className="rounded-md bg-primary text-white hover:bg-primary/95 shadow-sm shadow-[#14b8a6]/10 cursor-pointer">
-              {saved ? '✓ Saved!' : 'Save Settings'}
-            </Button>
+            <ActionButton
+              variant="primary"
+              onClick={handleSave}
+              icon={saved ? <Check className="h-4 w-4" /> : undefined}
+            >
+              {saved ? 'Saved!' : 'Save Settings'}
+            </ActionButton>
           }
         />
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* General */}
-          <Card className="border-border/40 bg-card rounded-lg">
-            <CardHeader>
-              <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-md bg-[#14b8a6]/10 flex items-center justify-center"><DollarSign className="h-4.5 w-4.5 text-[#14b8a6]" /></div>
-                <CardTitle className="text-sm font-bold">General</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Default Currency</Label>
-                <select value={settings.currency} onChange={e => update('currency', e.target.value)}
-                  className="w-full h-10 rounded-md border border-border/60 bg-background px-3 text-sm focus:border-primary outline-none">
-                  {[['INR', '₹ Indian Rupee'], ['USD', '$ US Dollar'], ['EUR', '€ Euro'], ['GBP', '£ British Pound']].map(([k, v]) => (
-                    <option key={k} value={k}>{v}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-3">
+          <StandardCard padding="lg" className="space-y-5">
+            <SectionHeader
+              title="General Preferences"
+              description="Currency and checkout capture defaults"
+              icon={<DollarSign className="h-5 w-5" />}
+            />
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-slate-700">Default Currency</Label>
+              <select
+                value={settings.currency}
+                onChange={(e) => update('currency', e.target.value)}
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#14B8A6] focus:ring-2 focus:ring-[#14B8A6]/20"
+              >
                 {[
-                  { key: 'autoInvoice', label: 'Auto Generate Invoice', desc: 'Automatically generate invoice after payment success' },
-                  { key: 'autoCapture', label: 'Auto Capture Payment', desc: 'Capture authorized payments automatically' },
-                  { key: 'partialPayment', label: 'Allow Partial Payment', desc: 'Let customers pay partially for orders' },
-                  { key: 'emiEnabled', label: 'EMI Options', desc: 'Enable EMI payment options at checkout' },
-                  { key: 'saveCard', label: 'Save Card', desc: 'Allow customers to save cards for future' },
-                ].map(t => (
-                  <div key={t.key} className="flex items-start justify-between p-3 rounded-md bg-muted/20">
-                    <div>
-                      <p className="text-xs font-semibold text-foreground">{t.label}</p>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">{t.desc}</p>
-                    </div>
-                    <Switch checked={settings[t.key as keyof typeof settings] as boolean} onCheckedChange={v => update(t.key, v)} />
-                  </div>
+                  ['INR', '₹ Indian Rupee'],
+                  ['USD', '$ US Dollar'],
+                  ['EUR', '€ Euro'],
+                  ['GBP', '£ British Pound'],
+                ].map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
                 ))}
-              </div>
-            </CardContent>
-          </Card>
+              </select>
+            </div>
+
+            <div className="space-y-3">
+              {[
+                {
+                  key: 'autoInvoice',
+                  label: 'Auto Generate Invoice',
+                  desc: 'Automatically generate GST invoice after payment success',
+                },
+                {
+                  key: 'autoCapture',
+                  label: 'Auto Capture Payment',
+                  desc: 'Capture authorized payments automatically',
+                },
+                {
+                  key: 'partialPayment',
+                  label: 'Allow Partial Payment',
+                  desc: 'Let customers pay partially for orders',
+                },
+                {
+                  key: 'emiEnabled',
+                  label: 'EMI Options',
+                  desc: 'Enable EMI payment options at checkout',
+                },
+                {
+                  key: 'saveCard',
+                  label: 'Save Card',
+                  desc: 'Allow customers to save tokenized cards for future',
+                },
+              ].map((t) => (
+                <div
+                  key={t.key}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5"
+                >
+                  <div>
+                    <p className="text-xs font-semibold text-slate-900">{t.label}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">{t.desc}</p>
+                  </div>
+                  <Switch
+                    checked={Boolean(settings[t.key as keyof typeof settings])}
+                    onCheckedChange={(v) => update(t.key, v)}
+                  />
+                </div>
+              ))}
+            </div>
+          </StandardCard>
 
           {/* Timeouts & Retry */}
-          <Card className="border-border/40 bg-card rounded-lg">
-            <CardHeader>
-              <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-md bg-amber-500/10 flex items-center justify-center"><Clock className="h-4.5 w-4.5 text-amber-500" /></div>
-                <CardTitle className="text-sm font-bold">Timeouts & Retry</CardTitle>
+          <StandardCard padding="lg" className="space-y-5">
+            <SectionHeader
+              title="Timeouts & Retry Policy"
+              description="Automatic retry rules and session expiry windows"
+              icon={<Clock className="h-5 w-5" />}
+            />
+
+            <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+              <div>
+                <p className="text-xs font-semibold text-slate-900">Retry Failed Payments</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Automatically prompt retry for failed transactions
+                </p>
               </div>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="flex items-start justify-between p-3 rounded-md bg-muted/20">
-                <div>
-                  <p className="text-xs font-semibold text-foreground">Retry Failed Payments</p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">Automatically retry failed transactions</p>
-                </div>
-                <Switch checked={settings.retryFailed} onCheckedChange={v => update('retryFailed', v)} />
-              </div>
-              {settings.retryFailed && (
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Max Retry Attempts</Label>
-                  <Input type="number" value={settings.retryCount} onChange={e => update('retryCount', e.target.value)} className="h-10 rounded-md" min={1} max={5} />
-                </div>
-              )}
+              <Switch
+                checked={settings.retryFailed}
+                onCheckedChange={(v) => update('retryFailed', v)}
+              />
+            </div>
+
+            {settings.retryFailed && (
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Payment Timeout (minutes)</Label>
-                <Input type="number" value={settings.paymentTimeout} onChange={e => update('paymentTimeout', e.target.value)} className="h-10 rounded-md" />
-                <p className="text-[11px] text-muted-foreground">Payment page will expire after this duration.</p>
+                <Label className="text-xs font-semibold text-slate-700">Max Retry Attempts</Label>
+                <Input
+                  type="number"
+                  value={settings.retryCount}
+                  onChange={(e) => update('retryCount', e.target.value)}
+                  className="h-10 rounded-xl border-slate-200"
+                  min={1}
+                  max={5}
+                />
               </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Order Expiry (minutes)</Label>
-                <Input type="number" value={settings.orderExpiry} onChange={e => update('orderExpiry', e.target.value)} className="h-10 rounded-md" />
-                <p className="text-[11px] text-muted-foreground">Unpaid orders will be cancelled after this duration.</p>
-              </div>
-            </CardContent>
-          </Card>
+            )}
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-slate-700">
+                Payment Timeout (minutes)
+              </Label>
+              <Input
+                type="number"
+                value={settings.paymentTimeout}
+                onChange={(e) => update('paymentTimeout', e.target.value)}
+                className="h-10 rounded-xl border-slate-200"
+              />
+              <p className="text-[11px] text-slate-500">
+                Payment session will expire after this duration.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-slate-700">
+                Order Expiry (minutes)
+              </Label>
+              <Input
+                type="number"
+                value={settings.orderExpiry}
+                onChange={(e) => update('orderExpiry', e.target.value)}
+                className="h-10 rounded-xl border-slate-200"
+              />
+              <p className="text-[11px] text-slate-500">
+                Unpaid orders will be cancelled after this duration.
+              </p>
+            </div>
+          </StandardCard>
         </div>
 
         {/* Security Badge */}
-        <Card className="border-border/40 bg-card rounded-lg">
-          <CardContent className="p-5">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-md bg-emerald-500/10 flex items-center justify-center">
-                <Shield className="h-5 w-5 text-emerald-500" />
-              </div>
-              <div>
-                <p className="text-sm font-bold text-foreground">PCI DSS Compliant</p>
-                <p className="text-xs text-muted-foreground mt-0.5">All payment data is encrypted and handled through PCI DSS Level 1 certified gateways. No card data is stored on our servers.</p>
-              </div>
+        <StandardCard padding="md">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <Shield className="h-5 w-5" />
             </div>
-          </CardContent>
-        </Card>
+            <div>
+              <p className="text-sm font-semibold text-slate-900">PCI DSS Level 1 Compliant</p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                All payment data is encrypted and handled through PCI DSS certified gateways. No raw
+                card data is stored on our servers.
+              </p>
+            </div>
+          </div>
+        </StandardCard>
       </div>
     </AdminLayout>
   );

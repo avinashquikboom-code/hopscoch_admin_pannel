@@ -1,42 +1,39 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { DataTable, type ColumnDef } from '@/components/ui/data-table';
 import { AdminLayout } from '@/components/layout/admin-layout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { PageHeader } from '@/components/layout/page-header';
-import { toast } from '@/components/ui/toast';
-import { API_BASE } from '@/lib/api';
+import { PageHeader, StatCard, ActionButton } from '@/components/ui/design-system';
 import {
-  Building2,
-  Plus,
-  Edit2,
-  Trash2,
-  Star,
-  RefreshCw,
-  Phone,
-  Mail,
-  CheckCircle2,
-  XCircle,
-  Loader2,
   AlertTriangle,
-  X,
+  Building2,
+  Check,
+  CheckCircle2,
+  Edit2,
+  Globe,
+  Layers,
+  Loader2,
+  Mail,
+  Phone,
+  Plus,
   Power,
-} from 'lucide-react';
+  RefreshCw,
+  Search,
+  Star,
+  Trash2,
+  X,
+  XCircle,
+} from '@/components/icons/fa-icons';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 
-function authHeaders(): HeadersInit {
-  const token =
-    typeof window !== 'undefined'
-      ? localStorage.getItem('auth_token') ||
-        localStorage.getItem('admin_token') ||
-        localStorage.getItem('token')
-      : null;
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
-}
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
 
 interface Warehouse {
   id: number;
@@ -59,31 +56,27 @@ interface Warehouse {
   };
 }
 
-export default function WarehousesPage() {
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+interface WarehouseFormState {
+  name: string;
+  code: string;
+  address: string;
+  city: string;
+  state: string;
+  country: string;
+  pincode: string;
+  phone: string;
+  email: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  isDefault: boolean;
+  shiprocketPickupName: string;
+}
 
-  // Tab filter: ALL | ACTIVE | INACTIVE
-  const [statusTab, setStatusTab] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
 
-  // Modal / Drawer state
-  const [showDrawer, setShowDrawer] = useState(false);
-  const [editingWarehouse, setEditingWarehouse] = useState<Warehouse | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  // Delete modal state
-  const [deleteId, setDeleteId] = useState<number | null>(null);
-  const [deleting, setDeleting] = useState(false);
-
-  // Default action loading
-  const [settingDefaultId, setSettingDefaultId] = useState<number | null>(null);
-  const [togglingStatusId, setTogglingStatusId] = useState<number | null>(null);
-
-  // Form Fields
-  const [formData, setFormData] = useState({
+function createInitialForm(): WarehouseFormState {
+  return {
     name: '',
-    code: '',
+    code: `WRH-${Math.floor(1000 + Math.random() * 9000)}`,
     address: '',
     city: '',
     state: '',
@@ -91,90 +84,173 @@ export default function WarehousesPage() {
     pincode: '',
     phone: '',
     email: '',
-    status: 'ACTIVE' as 'ACTIVE' | 'INACTIVE',
+    status: 'ACTIVE',
     isDefault: false,
     shiprocketPickupName: '',
-  });
-
-  const smartFetch = async (path: string, options: RequestInit = {}) => {
-    const headers = { ...authHeaders(), ...(options.headers || {}) };
-    const opts = { ...options, headers };
-
-    // 1. Try standard /api/admin/... or /api/inventory/... first
-    const primaryUrl = `${API_BASE}${path}`;
-    let res = await fetch(primaryUrl, opts);
-
-    if (res.status === 404) {
-      // 2. If path is /api/admin/..., try /api/v1/admin/...
-      if (path.startsWith('/api/admin/')) {
-        const altUrl = `${API_BASE}/api/v1${path.replace('/api', '')}`;
-        const altRes = await fetch(altUrl, opts);
-        if (altRes.ok || altRes.status !== 404) return altRes;
-      }
-      // 3. If path is /api/v1/admin/..., try /api/admin/...
-      else if (path.startsWith('/api/v1/admin/')) {
-        const altUrl = `${API_BASE}/api${path.replace('/api/v1', '')}`;
-        const altRes = await fetch(altUrl, opts);
-        if (altRes.ok || altRes.status !== 404) return altRes;
-      }
-      // 4. If path is /api/inventory/..., try /api/v1/inventory/...
-      else if (path.startsWith('/api/inventory/')) {
-        const altUrl = `${API_BASE}/api/v1${path.replace('/api', '')}`;
-        const altRes = await fetch(altUrl, opts);
-        if (altRes.ok || altRes.status !== 404) return altRes;
-      }
-    }
-    return res;
   };
+}
 
-  const fetchWarehouses = async () => {
-    setLoading(true);
-    setError(null);
+function authHeaders(): HeadersInit {
+  if (typeof window === 'undefined') return {};
+  const token = localStorage.getItem('token');
+  return token
+    ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+    : { 'Content-Type': 'application/json' };
+}
+
+async function smartFetch(path: string, options: RequestInit = {}): Promise<Response> {
+  const headers = { ...authHeaders(), ...(options.headers || {}) };
+  let res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+
+  if (res.status === 404) {
+    let fallbackPath = path;
+    if (path.startsWith('/api/admin/')) {
+      fallbackPath = path.replace('/api/admin/', '/api/v1/admin/');
+    } else if (path.startsWith('/api/v1/admin/')) {
+      fallbackPath = path.replace('/api/v1/admin/', '/api/admin/');
+    } else if (path.startsWith('/api/inventory/')) {
+      fallbackPath = path.replace('/api/inventory/', '/api/v1/inventory/');
+    } else if (path.startsWith('/api/v1/inventory/')) {
+      fallbackPath = path.replace('/api/v1/inventory/', '/api/inventory/');
+    }
+    if (fallbackPath !== path) {
+      res = await fetch(`${API_BASE}${fallbackPath}`, { ...options, headers });
+    }
+  }
+  return res;
+}
+
+function parseWarehousesResponse(json: unknown): Warehouse[] {
+  if (!json || typeof json !== 'object') return [];
+  const data = (json as { data?: unknown }).data;
+  if (Array.isArray(data)) return data as Warehouse[];
+  if (data && typeof data === 'object' && Array.isArray((data as { warehouses?: unknown }).warehouses)) {
+    return (data as { warehouses: Warehouse[] }).warehouses;
+  }
+  return [];
+}
+
+function getErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
+
+export default function WarehousesPage() {
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Slide-over drawer state
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingWarehouse, setEditingWarehouse] = useState<Warehouse | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState<WarehouseFormState>(createInitialForm);
+
+  // Action busy states
+  const [togglingId, setTogglingId] = useState<number | null>(null);
+  const [settingDefaultId, setSettingDefaultId] = useState<number | null>(null);
+
+  // Delete confirmation modal
+  const [deleteTarget, setDeleteTarget] = useState<Warehouse | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const fetchWarehouses = useCallback(async (isRefresh = false) => {
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     try {
       const res = await smartFetch('/api/admin/warehouses');
-      const json = await res.json();
-      let list: Warehouse[] = [];
-      if (json.success && Array.isArray(json.data?.warehouses)) {
-        list = json.data.warehouses;
-      } else if (Array.isArray(json.data)) {
-        list = json.data;
+      const json: unknown = await res.json();
+      if (!res.ok) {
+        const msg =
+          json && typeof json === 'object' && 'message' in json
+            ? String((json as { message?: unknown }).message)
+            : 'Failed to load warehouses';
+        throw new Error(msg);
       }
-      setWarehouses(list);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load warehouses');
-      toast.error('Failed to load warehouse list');
+      setWarehouses(parseWarehousesResponse(json));
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Failed to fetch warehouses'));
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchWarehouses();
+    let cancelled = false;
+    async function loadInitial() {
+      try {
+        const res = await smartFetch('/api/admin/warehouses');
+        const json: unknown = await res.json();
+        if (!res.ok) {
+          const msg =
+            json && typeof json === 'object' && 'message' in json
+              ? String((json as { message?: unknown }).message)
+              : 'Failed to load warehouses';
+          throw new Error(msg);
+        }
+        if (!cancelled) {
+          setWarehouses(parseWarehousesResponse(json));
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          toast.error(getErrorMessage(err, 'Failed to fetch warehouses'));
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    void loadInitial();
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  const stats = useMemo(() => {
+    const total = warehouses.length;
+    const active = warehouses.filter((w) => w.status === 'ACTIVE').length;
+    const inactive = total - active;
+    const defaultHub = warehouses.find((w) => w.isDefault) || null;
+    const totalInventoryItems = warehouses.reduce(
+      (sum, w) => sum + (w._count?.inventory ?? 0),
+      0
+    );
+    return { total, active, inactive, defaultHub, totalInventoryItems };
+  }, [warehouses]);
+
+  const filteredWarehouses = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return warehouses.filter((w) => {
+      const matchesStatus = statusFilter === 'ALL' || w.status === statusFilter;
+      if (!matchesStatus) return false;
+      if (!query) return true;
+      return (
+        w.name.toLowerCase().includes(query) ||
+        w.code.toLowerCase().includes(query) ||
+        w.city.toLowerCase().includes(query) ||
+        w.state.toLowerCase().includes(query) ||
+        w.pincode.toLowerCase().includes(query) ||
+        (w.shiprocketPickupName && w.shiprocketPickupName.toLowerCase().includes(query))
+      );
+    });
+  }, [warehouses, statusFilter, searchQuery]);
 
   const openAddDrawer = () => {
     setEditingWarehouse(null);
-    const autoCode = `WRH-${Math.floor(1000 + Math.random() * 9000)}`;
-    setFormData({
-      name: '',
-      code: autoCode,
-      address: '',
-      city: '',
-      state: '',
-      country: 'India',
-      pincode: '',
-      phone: '',
-      email: '',
-      status: 'ACTIVE',
-      isDefault: warehouses.length === 0,
-      shiprocketPickupName: '',
-    });
-    setShowDrawer(true);
+    setForm(createInitialForm());
+    setDrawerOpen(true);
   };
 
   const openEditDrawer = (wh: Warehouse) => {
     setEditingWarehouse(wh);
-    setFormData({
+    setForm({
       name: wh.name || '',
       code: wh.code || '',
       address: wh.address || '',
@@ -185,80 +261,105 @@ export default function WarehousesPage() {
       phone: wh.phone || '',
       email: wh.email || '',
       status: wh.status || 'ACTIVE',
-      isDefault: wh.isDefault || false,
+      isDefault: Boolean(wh.isDefault),
       shiprocketPickupName: wh.shiprocketPickupName || '',
     });
-    setShowDrawer(true);
+    setDrawerOpen(true);
   };
 
   const handleSubmitForm = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Client-side validation
-    if (!formData.name.trim()) return toast.error('Warehouse Name is required');
-    if (!formData.address.trim()) return toast.error('Address is required');
-    if (!formData.city.trim()) return toast.error('City is required');
-    if (!formData.state.trim()) return toast.error('State is required');
-    if (!formData.pincode.trim()) return toast.error('Pincode is required');
-    if (!formData.phone.trim()) return toast.error('Phone is required');
-    if (!formData.email.trim()) return toast.error('Email is required');
+    if (!form.name.trim()) {
+      toast.error('Warehouse name is required');
+      return;
+    }
+    if (!form.address.trim() || !form.city.trim() || !form.state.trim() || !form.pincode.trim()) {
+      toast.error('Complete address, city, state, and pincode are required');
+      return;
+    }
+    if (!form.phone.trim() || !form.email.trim()) {
+      toast.error('Contact phone and email are required');
+      return;
+    }
 
     setSubmitting(true);
     try {
-      const isEdit = !!editingWarehouse;
-      const path = isEdit
-        ? `/api/admin/warehouses/${editingWarehouse.id}`
-        : `/api/admin/warehouses`;
+      const payload = {
+        ...form,
+        name: form.name.trim(),
+        code: form.code.trim(),
+        address: form.address.trim(),
+        city: form.city.trim(),
+        state: form.state.trim(),
+        country: form.country.trim() || 'India',
+        pincode: form.pincode.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim(),
+        shiprocketPickupName: form.shiprocketPickupName.trim() || null,
+      };
+
+      const isEdit = Boolean(editingWarehouse);
+      const url = isEdit
+        ? `/api/admin/warehouses/${editingWarehouse!.id}`
+        : '/api/admin/warehouses';
       const method = isEdit ? 'PUT' : 'POST';
 
-      const res = await smartFetch(path, {
+      const res = await smartFetch(url, {
         method,
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
+      const json: unknown = await res.json();
 
-      const json = await res.json();
-      if (res.ok && (json.success || json.data)) {
-        toast.success(
-          isEdit
-            ? 'Warehouse updated successfully'
-            : 'Warehouse created successfully'
-        );
-        setShowDrawer(false);
-        fetchWarehouses();
-      } else {
-        toast.error(json.message || 'Operation failed');
+      if (!res.ok) {
+        const msg =
+          json && typeof json === 'object' && 'message' in json
+            ? String((json as { message?: unknown }).message)
+            : `Failed to ${isEdit ? 'update' : 'create'} warehouse`;
+        throw new Error(msg);
       }
-    } catch (err: any) {
-      toast.error(`Error: ${err.message}`);
+
+      toast.success(
+        isEdit ? 'Warehouse updated successfully' : 'Warehouse created successfully'
+      );
+      setDrawerOpen(false);
+      await fetchWarehouses(true);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Failed to save warehouse'));
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleToggleStatus = async (wh: Warehouse) => {
-    if (wh.isDefault && wh.status === 'ACTIVE') {
-      return toast.error(
-        'Cannot set default warehouse to INACTIVE. Mark another warehouse as default first.'
-      );
-    }
     const newStatus = wh.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
-    setTogglingStatusId(wh.id);
+    if (wh.isDefault && newStatus === 'INACTIVE') {
+      toast.error('Cannot deactivate the default warehouse. Set another warehouse as default first.');
+      return;
+    }
+
+    setTogglingId(wh.id);
     try {
       const res = await smartFetch(`/api/admin/warehouses/${wh.id}`, {
         method: 'PUT',
         body: JSON.stringify({ status: newStatus }),
       });
-      const json = await res.json();
-      if (res.ok) {
-        toast.success(`${wh.name} status changed to ${newStatus}`);
-        fetchWarehouses();
-      } else {
-        toast.error(json.message || 'Failed to update warehouse status');
+      const json: unknown = await res.json();
+      if (!res.ok) {
+        const msg =
+          json && typeof json === 'object' && 'message' in json
+            ? String((json as { message?: unknown }).message)
+            : 'Failed to update status';
+        throw new Error(msg);
       }
-    } catch (err: any) {
-      toast.error(`Error: ${err.message}`);
+      toast.success(`Warehouse marked ${newStatus.toLowerCase()}`);
+      setWarehouses((prev) =>
+        prev.map((item) => (item.id === wh.id ? { ...item, status: newStatus } : item))
+      );
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Failed to toggle warehouse status'));
     } finally {
-      setTogglingStatusId(null);
+      setTogglingId(null);
     }
   };
 
@@ -266,645 +367,770 @@ export default function WarehousesPage() {
     if (wh.isDefault) return;
     setSettingDefaultId(wh.id);
     try {
-      // Primary: PUT /api/admin/warehouses/:id with { isDefault: true, status: 'ACTIVE' }
       let res = await smartFetch(`/api/admin/warehouses/${wh.id}`, {
         method: 'PUT',
         body: JSON.stringify({ isDefault: true, status: 'ACTIVE' }),
       });
 
-      // Fallback: POST /api/inventory/warehouses/:id/set-default
-      if (res.status === 404 || !res.ok) {
+      if (!res.ok && res.status === 404) {
         res = await smartFetch(`/api/inventory/warehouses/${wh.id}/set-default`, {
           method: 'POST',
         });
       }
 
-      const json = await res.json();
-      if (res.ok && (json.success || json.data || json.id)) {
-        toast.success(`${wh.name} is now the default warehouse`);
-        fetchWarehouses();
-      } else {
-        toast.error(json.message || 'Failed to set default warehouse');
+      const json: unknown = await res.json();
+      if (!res.ok) {
+        const msg =
+          json && typeof json === 'object' && 'message' in json
+            ? String((json as { message?: unknown }).message)
+            : 'Failed to set default warehouse';
+        throw new Error(msg);
       }
-    } catch (err: any) {
-      toast.error(`Error: ${err.message}`);
+
+      toast.success(`${wh.name} is now the default dispatch hub`);
+      setWarehouses((prev) =>
+        prev.map((item) => ({
+          ...item,
+          isDefault: item.id === wh.id,
+          status: item.id === wh.id ? 'ACTIVE' : item.status,
+        }))
+      );
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Failed to update default warehouse'));
     } finally {
       setSettingDefaultId(null);
     }
   };
 
   const handleDelete = async () => {
-    if (!deleteId) return;
-    const target = warehouses.find((w) => w.id === deleteId);
-    if (target?.isDefault) {
-      toast.error(
-        'Cannot delete the default warehouse. Mark another warehouse as default first.'
-      );
-      setDeleteId(null);
+    if (!deleteTarget) return;
+    if (deleteTarget.isDefault) {
+      toast.error('Cannot delete the default warehouse.');
+      setDeleteTarget(null);
       return;
     }
 
     setDeleting(true);
     try {
-      const res = await smartFetch(`/api/admin/warehouses/${deleteId}`, {
+      const res = await smartFetch(`/api/admin/warehouses/${deleteTarget.id}`, {
         method: 'DELETE',
       });
-      const json = await res.json();
-      if (res.ok) {
-        toast.success(json.message || 'Warehouse removed');
-        const targetId = deleteId;
-        setDeleteId(null);
-        setWarehouses((prev) => prev.filter((w) => w.id !== targetId));
-        fetchWarehouses();
-      } else {
-        toast.error(json.message || 'Failed to delete warehouse');
+      const json: unknown = await res.json();
+      if (!res.ok) {
+        const msg =
+          json && typeof json === 'object' && 'message' in json
+            ? String((json as { message?: unknown }).message)
+            : 'Failed to delete warehouse';
+        throw new Error(msg);
       }
-    } catch (err: any) {
-      toast.error(`Error: ${err.message}`);
+      toast.success(`Warehouse "${deleteTarget.name}" removed`);
+      setWarehouses((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      setDeleteTarget(null);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Failed to delete warehouse'));
     } finally {
       setDeleting(false);
     }
   };
 
-  // Calculate Filter Counts
-  const activeCount = warehouses.filter((w) => w.status === 'ACTIVE').length;
-  const inactiveCount = warehouses.filter((w) => w.status === 'INACTIVE').length;
-
-  const displayedWarehouses = warehouses.filter((w) => {
-    if (statusTab === 'ACTIVE') return w.status === 'ACTIVE';
-    if (statusTab === 'INACTIVE') return w.status === 'INACTIVE';
-    return true;
-  });
+  const warehouseColumns: ColumnDef<Warehouse>[] = [
+    {
+      accessorKey: 'name',
+      header: 'Warehouse',
+      meta: { className: 'align-top' },
+      cell: ({ row }) => {
+        const wh = row.original;
+        return (
+          <div className="flex items-start gap-3">
+            <div
+              className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                wh.isDefault ? 'bg-[#0F766E]/10 text-[#0F766E] ring-1 ring-[#0F766E]/20' : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              <Building2 className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-slate-900">{wh.name}</span>
+                {wh.isDefault && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#0F766E]/10 px-2 py-0.5 text-[11px] font-semibold text-[#0F766E]">
+                    <Star className="h-3 w-3" />
+                    Default
+                  </span>
+                )}
+              </div>
+              <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">{wh.code}</span>
+                {typeof wh._count?.inventory === 'number' && <span>{wh._count.inventory} SKUs</span>}
+              </div>
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      id: 'location',
+      header: 'Location & Address',
+      accessorFn: (wh) => `${wh.city}, ${wh.state}`,
+      meta: { className: 'align-top whitespace-normal' },
+      cell: ({ row }) => {
+        const wh = row.original;
+        return (
+          <div className="max-w-[240px] space-y-0.5">
+            <p className="font-medium text-slate-800">
+              {wh.city}, {wh.state}
+            </p>
+            <p className="line-clamp-2 text-xs text-slate-500">{wh.address}</p>
+            <p className="text-xs font-medium text-slate-600">
+              {wh.country} — {wh.pincode}
+            </p>
+          </div>
+        );
+      },
+    },
+    {
+      id: 'contact',
+      header: 'Contact',
+      enableSorting: false,
+      meta: { className: 'align-top' },
+      cell: ({ row }) => (
+        <div className="space-y-1 text-xs text-slate-600">
+          <div className="flex items-center gap-1.5">
+            <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <span>{row.original.phone}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <span className="max-w-[180px] truncate">{row.original.email}</span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'shiprocketPickupName',
+      header: 'Shiprocket Pickup',
+      meta: { className: 'align-top' },
+      cell: ({ row }) =>
+        row.original.shiprocketPickupName ? (
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
+            <Globe className="h-3.5 w-3.5 text-[#0F766E]" />
+            {row.original.shiprocketPickupName}
+          </span>
+        ) : (
+          <span className="text-xs italic text-slate-400">Not linked</span>
+        ),
+    },
+    {
+      accessorKey: 'status',
+      header: 'Status',
+      meta: { className: 'align-top' },
+      cell: ({ row }) => {
+        const wh = row.original;
+        const isBusyToggle = togglingId === wh.id;
+        return (
+          <button
+            type="button"
+            onClick={() => void handleToggleStatus(wh)}
+            disabled={isBusyToggle}
+            title={
+              wh.isDefault
+                ? 'Default warehouse must stay active'
+                : `Click to mark ${wh.status === 'ACTIVE' ? 'Inactive' : 'Active'}`
+            }
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-60 ${
+              wh.status === 'ACTIVE'
+                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            {isBusyToggle ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : wh.status === 'ACTIVE' ? (
+              <CheckCircle2 className="h-3.5 w-3.5" />
+            ) : (
+              <XCircle className="h-3.5 w-3.5" />
+            )}
+            <span>{wh.status === 'ACTIVE' ? 'Active' : 'Inactive'}</span>
+          </button>
+        );
+      },
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      meta: { align: 'right', className: 'align-top' },
+      cell: ({ row }) => {
+        const wh = row.original;
+        const isBusyDefault = settingDefaultId === wh.id;
+        return (
+          <div className="inline-flex items-center justify-end gap-1.5">
+            {!wh.isDefault && (
+              <button
+                type="button"
+                onClick={() => void handleSetDefault(wh)}
+                disabled={isBusyDefault}
+                title="Set as Default Dispatch Hub"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-[#0F766E]/40 hover:bg-[#0F766E]/5 hover:text-[#0F766E] disabled:opacity-50"
+              >
+                {isBusyDefault ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Star className="h-3.5 w-3.5" />}
+                <span>Set Default</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => openEditDrawer(wh)}
+              title="Edit warehouse"
+              aria-label={`Edit ${wh.name}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            >
+              <Edit2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(wh)}
+              disabled={wh.isDefault}
+              aria-label={`Delete ${wh.name}`}
+              title={wh.isDefault ? 'Default warehouse cannot be deleted' : 'Delete warehouse'}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-rose-600 transition-colors hover:border-rose-200 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
     <AdminLayout>
-      <div className="space-y-8 pb-12">
+      <div className="space-y-6 pb-12">
+      <div className="mx-auto max-w-7xl space-y-6">
+        {/* Page Header */}
         <PageHeader
           titlePart1="Warehouse"
           titlePart2="Management"
-          badgeText="Fulfillment Hub"
-          subtitle="Manage physical warehouses, addresses, default dispatches, and active/inactive status."
+          badgeText="Inventory Logistics"
+          subtitle="Configure fulfillment hubs, Shiprocket pickup locations, and default dispatch routing."
+          icon={<Building2 className="h-5 w-5" />}
           actions={
-            <div className="flex gap-2">
-              <Button
+            <>
+              <ActionButton
+                variant="outline"
+                onClick={() => void fetchWarehouses(true)}
+                disabled={refreshing || loading}
+                icon={<RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />}
+              >
+                Refresh
+              </ActionButton>
+              <ActionButton
+                variant="primary"
                 onClick={openAddDrawer}
-                className="rounded-md gap-2 text-xs bg-primary text-white hover:bg-primary/95 shadow-sm cursor-pointer"
+                icon={<Plus className="h-4 w-4" />}
               >
-                <Plus className="h-3.5 w-3.5" /> Add Warehouse
-              </Button>
-              <Button
-                onClick={fetchWarehouses}
-                variant="ghost"
-                size="icon"
-                className="rounded-md h-9 w-9"
-              >
-                <RefreshCw
-                  className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`}
-                />
-              </Button>
-            </div>
+                Add Warehouse
+              </ActionButton>
+            </>
           }
         />
 
-        {/* Warehouses Table Card */}
-        <Card className="border-border/40 bg-card rounded-lg">
-          <CardHeader className="flex flex-row items-center justify-between border-b pb-4">
-            <CardTitle className="text-sm font-bold flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-teal-600" /> Physical
-              Warehouses ({warehouses.length})
-            </CardTitle>
+        {/* KPI Summary Strip */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <StatCard
+            tone="slate"
+            label="Total Warehouses"
+            value={`${stats.total} ${stats.total === 1 ? 'facility' : 'facilities'}`}
+            subtitle={`${stats.totalInventoryItems.toLocaleString()} inventory SKU links across hubs`}
+            icon={<Layers className="h-5 w-5" />}
+            loading={loading}
+          />
+          <StatCard
+            tone="emerald"
+            label="Active Facilities"
+            value={stats.active}
+            subtitle={`${stats.total > 0 ? Math.round((stats.active / stats.total) * 100) : 0}% online • ${stats.inactive} inactive`}
+            icon={<CheckCircle2 className="h-5 w-5" />}
+            loading={loading}
+          />
+          <StatCard
+            featured
+            tone="teal"
+            label="Default Dispatch Hub"
+            value={stats.defaultHub ? stats.defaultHub.name : 'No default assigned'}
+            subtitle={
+              stats.defaultHub
+                ? `${stats.defaultHub.city}, ${stats.defaultHub.state} • ${stats.defaultHub.code}`
+                : 'Select a primary hub for automatic fulfillment'
+            }
+            icon={<Star className="h-5 w-5" />}
+            loading={loading}
+            className="sm:col-span-2 lg:col-span-1"
+          />
+        </div>
 
-            {/* Status Filter Tabs */}
-            <div className="flex items-center gap-1 bg-muted/50 p-1 rounded-lg border border-border/40">
-              <button
-                onClick={() => setStatusTab('ALL')}
-                className={`px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                  statusTab === 'ALL'
-                    ? 'bg-background text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                All ({warehouses.length})
-              </button>
-              <button
-                onClick={() => setStatusTab('ACTIVE')}
-                className={`px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                  statusTab === 'ACTIVE'
-                    ? 'bg-emerald-500/15 text-emerald-600 border border-emerald-500/30'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                Active ({activeCount})
-              </button>
-              <button
-                onClick={() => setStatusTab('INACTIVE')}
-                className={`px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                  statusTab === 'INACTIVE'
-                    ? 'bg-rose-500/15 text-rose-600 border border-rose-500/30'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                Inactive ({inactiveCount})
-              </button>
-            </div>
-          </CardHeader>
-          <CardContent className="p-0">
-            {loading ? (
-              <div className="flex items-center justify-center p-12">
-                <Loader2 className="h-6 w-6 animate-spin text-teal-600" />
-              </div>
-            ) : error ? (
-              <div className="p-8 text-center text-rose-500 font-medium">
-                {error}
-              </div>
-            ) : displayedWarehouses.length === 0 ? (
-              <div className="p-12 text-center text-muted-foreground space-y-3">
-                <Building2 className="h-10 w-10 mx-auto text-muted-foreground/60" />
-                <p className="font-semibold text-foreground">
-                  No warehouses found in {statusTab.toLowerCase()} view
-                </p>
-                <p className="text-xs">
-                  {statusTab === 'INACTIVE'
-                    ? 'There are no inactive warehouses.'
-                    : 'Create your first warehouse facility to manage inventory dispatches.'}
-                </p>
-                {statusTab === 'ALL' && (
-                  <Button
-                    onClick={openAddDrawer}
-                    size="sm"
-                    className="bg-primary text-white"
+        {/* Filter & Search Toolbar */}
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs md:flex-row md:items-center md:justify-between">
+          {/* Status Filter Tabs */}
+          <div className="inline-flex w-full items-center gap-1 rounded-xl bg-slate-100/80 p-1 md:w-auto">
+            {(
+              [
+                { key: 'ALL', label: 'All', count: stats.total },
+                { key: 'ACTIVE', label: 'Active', count: stats.active },
+                { key: 'INACTIVE', label: 'Inactive', count: stats.inactive },
+              ] as const
+            ).map((tab) => {
+              const active = statusFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.key)}
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all md:flex-initial sm:text-sm ${
+                    active
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+                      active
+                        ? 'bg-[#0F766E]/10 text-[#0F766E]'
+                        : 'bg-slate-200/80 text-slate-600'
+                    }`}
                   >
-                    <Plus className="h-3.5 w-3.5 mr-1" /> Create Warehouse
-                  </Button>
-                )}
-              </div>
-            ) : (
-              <div className="overflow-x-auto admin-table-scroll -mx-1 px-1">
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-muted/40 text-xs uppercase font-bold text-muted-foreground">
-                    <tr>
-                      <th className="px-4 py-3">Warehouse / Code</th>
-                      <th className="px-4 py-3">Location Address</th>
-                      <th className="px-4 py-3">Contact Details</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/30">
-                    {displayedWarehouses.map((wh) => (
-                      <tr
-                        key={wh.id}
-                        className={`hover:bg-muted/10 transition-colors ${
-                          wh.status === 'INACTIVE' ? 'opacity-70 bg-muted/5' : ''
-                        }`}
-                      >
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <div>
-                              <div className="flex items-center gap-2 font-bold text-foreground">
-                                {wh.name}
-                                {wh.isDefault && (
-                                  <Badge className="bg-teal-500/15 text-teal-600 border border-teal-500/30 text-[10px] gap-1 px-2 py-0.5">
-                                    <Star className="h-3 w-3 fill-teal-600" /> DEFAULT
-                                  </Badge>
-                                )}
-                              </div>
-                              <code className="text-xs text-muted-foreground font-mono bg-muted/50 px-1.5 py-0.5 rounded mt-1 inline-block">
-                                {wh.code}
-                              </code>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="text-xs space-y-0.5">
-                            <p className="font-medium text-foreground">{wh.address}</p>
-                            <p className="text-muted-foreground">
-                              {wh.city}, {wh.state} - {wh.pincode} ({wh.country})
-                            </p>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="text-xs space-y-0.5 text-muted-foreground">
-                            <p className="flex items-center gap-1 font-medium text-foreground">
-                              <Phone className="h-3 w-3 text-teal-600" /> {wh.phone}
-                            </p>
-                            <p className="flex items-center gap-1">
-                              <Mail className="h-3 w-3 text-muted-foreground" /> {wh.email}
-                            </p>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <button
-                            onClick={() => handleToggleStatus(wh)}
-                            disabled={togglingStatusId === wh.id}
-                            title="Click to toggle Active / Inactive status"
-                            className="cursor-pointer group"
-                          >
-                            {togglingStatusId === wh.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin text-teal-600" />
-                            ) : wh.status === 'ACTIVE' ? (
-                              <Badge className="bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 text-[10px] gap-1 group-hover:bg-emerald-500/30 transition-colors">
-                                <CheckCircle2 className="h-3 w-3" /> ACTIVE
-                              </Badge>
-                            ) : (
-                              <Badge className="bg-rose-500/15 text-rose-600 border border-rose-500/30 text-[10px] gap-1 group-hover:bg-rose-500/30 transition-colors">
-                                <XCircle className="h-3 w-3" /> INACTIVE
-                              </Badge>
-                            )}
-                          </button>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {/* Toggle Active/Inactive Quick Action */}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => handleToggleStatus(wh)}
-                              disabled={togglingStatusId === wh.id || (wh.isDefault && wh.status === 'ACTIVE')}
-                              title={
-                                wh.status === 'ACTIVE'
-                                  ? 'Deactivate Warehouse'
-                                  : 'Activate Warehouse'
-                              }
-                              className={`h-8 w-8 p-0 cursor-pointer ${
-                                wh.status === 'ACTIVE'
-                                  ? 'text-amber-500 hover:text-amber-600'
-                                  : 'text-emerald-500 hover:text-emerald-600'
-                              }`}
-                            >
-                              <Power className="h-3.5 w-3.5" />
-                            </Button>
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-                            {!wh.isDefault && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleSetDefault(wh)}
-                                disabled={settingDefaultId === wh.id}
-                                className="h-8 text-xs border-teal-500/30 text-teal-600 hover:bg-teal-500/10 cursor-pointer"
-                              >
-                                {settingDefaultId === wh.id ? (
-                                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                                ) : (
-                                  <Star className="h-3 w-3 mr-1" />
-                                )}
-                                Set Default
-                              </Button>
-                            )}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => openEditDrawer(wh)}
-                              className="h-8 w-8 p-0 cursor-pointer"
-                            >
-                              <Edit2 className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setDeleteId(wh.id)}
-                              disabled={wh.isDefault}
-                              title={
-                                wh.isDefault
-                                  ? 'Cannot delete default warehouse'
-                                  : 'Delete warehouse'
-                              }
-                              className="h-8 w-8 p-0 text-rose-500 hover:text-rose-600 disabled:opacity-30 cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+          {/* Search Input */}
+          <div className="relative w-full md:w-80">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search name, code, city, pincode..."
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#14B8A6]/20"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-600"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
-        {/* Right-Side Slide-Over Drawer Panel */}
-        {showDrawer && (
-          <div
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end"
-            onClick={() => setShowDrawer(false)}
-          >
-            <div
-              className="w-full sm:max-w-lg max-h-[100dvh] bg-card h-full border-l border-border/80 shadow-2xl flex flex-col animate-in slide-in-from-right duration-300"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Drawer Header */}
-              <div className="p-4 sm:p-6 border-b flex items-center justify-between gap-3 bg-muted/20">
+        {/* Warehouses Table Card */}
+        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+          {loading ? (
+            <div className="divide-y divide-slate-100 p-4 sm:p-6">
+              {[1, 2, 3, 4].map((row) => (
+                <div key={row} className="flex items-center justify-between gap-4 py-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 animate-pulse rounded-xl bg-slate-200/80" />
+                    <div className="space-y-2">
+                      <div className="h-4 w-40 animate-pulse rounded bg-slate-200/80" />
+                      <div className="h-3 w-28 animate-pulse rounded bg-slate-100" />
+                    </div>
+                  </div>
+                  <div className="hidden h-4 w-48 animate-pulse rounded bg-slate-100 md:block" />
+                  <div className="h-6 w-20 animate-pulse rounded-full bg-slate-100" />
+                </div>
+              ))}
+            </div>
+          ) : filteredWarehouses.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                <Building2 className="h-7 w-7" />
+              </div>
+              <h3 className="mt-4 text-base font-semibold text-slate-900">
+                {warehouses.length === 0
+                  ? 'No warehouses configured yet'
+                  : 'No matching warehouses'}
+              </h3>
+              <p className="mt-1 max-w-sm text-sm text-slate-500">
+                {warehouses.length === 0
+                  ? 'Add your first fulfillment center to track stock levels and enable Shiprocket pickups.'
+                  : 'Try adjusting your search query or switching the status filter tab.'}
+              </p>
+              {warehouses.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={openAddDrawer}
+                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#0F766E] px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#0D655E]"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Add First Warehouse</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setStatusFilter('ALL');
+                  }}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Reset filters
+                </button>
+              )}
+            </div>
+          ) : (
+            <DataTable
+              columns={warehouseColumns}
+              data={filteredWarehouses}
+              pageSize={20}
+              noun="warehouses"
+              className="min-w-[820px]"
+              getRowId={(wh) => String(wh.id)}
+              rowClassName={(wh) => (wh.isDefault ? 'bg-[#0F766E]/[0.025]' : undefined)}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Right-Side Add / Edit Warehouse Drawer */}
+      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <SheetContent
+          side="right"
+          className="flex w-full flex-col gap-0 border-l border-slate-200 bg-white p-0 sm:max-w-lg"
+        >
+          <SheetHeader className="border-b border-slate-200/80 px-6 py-5 text-left">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F766E]/10 text-[#0F766E]">
+                <Building2 className="h-5 w-5" />
+              </div>
+              <div>
+                <SheetTitle className="text-lg font-bold text-slate-900">
+                  {editingWarehouse ? 'Edit Warehouse' : 'Add New Warehouse'}
+                </SheetTitle>
+                <SheetDescription className="text-xs text-slate-500">
+                  {editingWarehouse
+                    ? `Updating details for ${editingWarehouse.name}`
+                    : 'Register a fulfillment center and pickup location.'}
+                </SheetDescription>
+              </div>
+            </div>
+          </SheetHeader>
+
+          <form onSubmit={handleSubmitForm} className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+              {/* Basic Information */}
+              <div className="space-y-4">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Facility Identity
+                </h4>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="sm:col-span-2">
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      Warehouse Name <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                      placeholder="e.g. Mumbai Central Hub"
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:outline-none focus:ring-2 focus:ring-[#14B8A6]/20"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      Code
+                    </label>
+                    <input
+                      type="text"
+                      readOnly
+                      value={form.code}
+                      className="h-10 w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono text-xs font-semibold text-slate-600"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Address Details */}
+              <div className="space-y-4 border-t border-slate-100 pt-4">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Location &amp; Address
+                </h4>
+
                 <div>
-                  <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-                    <Building2 className="h-5 w-5 text-teal-600" />
-                    {editingWarehouse ? 'Edit Warehouse' : 'Add New Warehouse'}
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {editingWarehouse
-                      ? `Update configuration for ${editingWarehouse.code}`
-                      : 'Create a new physical warehouse facility'}
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Street Address <span className="text-rose-500">*</span>
+                  </label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={form.address}
+                    onChange={(e) => setForm({ ...form, address: e.target.value })}
+                    placeholder="Plot No, Industrial Estate, Landmark..."
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:outline-none focus:ring-2 focus:ring-[#14B8A6]/20"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      City <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.city}
+                      onChange={(e) => setForm({ ...form, city: e.target.value })}
+                      placeholder="Mumbai"
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:outline-none focus:ring-2 focus:ring-[#14B8A6]/20"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      State <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.state}
+                      onChange={(e) => setForm({ ...form, state: e.target.value })}
+                      placeholder="Maharashtra"
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:outline-none focus:ring-2 focus:ring-[#14B8A6]/20"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      Pincode <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.pincode}
+                      onChange={(e) => setForm({ ...form, pincode: e.target.value })}
+                      placeholder="400001"
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:outline-none focus:ring-2 focus:ring-[#14B8A6]/20"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      Country
+                    </label>
+                    <input
+                      type="text"
+                      value={form.country}
+                      onChange={(e) => setForm({ ...form, country: e.target.value })}
+                      placeholder="India"
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:outline-none focus:ring-2 focus:ring-[#14B8A6]/20"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Contact & Logistics */}
+              <div className="space-y-4 border-t border-slate-100 pt-4">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Contact &amp; Shipping Integration
+                </h4>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      Contact Phone <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={form.phone}
+                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                      placeholder="+91 98765 43210"
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:outline-none focus:ring-2 focus:ring-[#14B8A6]/20"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      Contact Email <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                      placeholder="warehouse@company.com"
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:outline-none focus:ring-2 focus:ring-[#14B8A6]/20"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Shiprocket Pickup Location Name
+                  </label>
+                  <input
+                    type="text"
+                    value={form.shiprocketPickupName}
+                    onChange={(e) =>
+                      setForm({ ...form, shiprocketPickupName: e.target.value })
+                    }
+                    placeholder="Exact pickup nickname from Shiprocket dashboard"
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:outline-none focus:ring-2 focus:ring-[#14B8A6]/20"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Used when generating AWB &amp; pickup schedules via Shiprocket.
                   </p>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setShowDrawer(false)}
-                  className="rounded-full min-h-11 min-w-11 text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
-                >
-                  <X className="h-5 w-5" />
-                </Button>
               </div>
 
-              {/* Drawer Form Body */}
-              <form onSubmit={handleSubmitForm} className="flex-1 flex flex-col overflow-hidden">
-                <div className="flex-1 overflow-y-auto p-6 space-y-5 text-sm">
-                  {/* Basic Details */}
-                  <div className="space-y-3">
-                    <p className="text-xs font-bold uppercase tracking-wider text-teal-600">
-                      Facility Details
-                    </p>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                          Warehouse Name *
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Central Mumbai Hub"
-                          value={formData.name}
-                          onChange={(e) =>
-                            setFormData({ ...formData, name: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-md border border-border bg-background focus:ring-2 focus:ring-teal-500 font-medium"
-                          required
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                          Warehouse Code (Auto-generated)
-                        </label>
-                        <input
-                          type="text"
-                          value={formData.code}
-                          readOnly
-                          disabled
-                          className="w-full p-2.5 rounded-md border border-border/60 bg-muted/50 font-mono text-muted-foreground cursor-not-allowed select-none opacity-80"
-                        />
-                      </div>
-                    </div>
-                  </div>
+              {/* Operational Settings */}
+              <div className="space-y-3 border-t border-slate-100 pt-4">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Operational Settings
+                </h4>
 
-                  {/* Location Address */}
-                  <div className="space-y-3 pt-3 border-t">
-                    <p className="text-xs font-bold uppercase tracking-wider text-teal-600">
-                      Physical Location
-                    </p>
+                <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <Power className="h-4 w-4 text-slate-500" />
                     <div>
-                      <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                        Street Address *
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Plot No. 12, Logistics Park"
-                        value={formData.address}
-                        onChange={(e) =>
-                          setFormData({ ...formData, address: e.target.value })
-                        }
-                        className="w-full p-2.5 rounded-md border border-border bg-background focus:ring-2 focus:ring-teal-500"
-                        required
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                          City *
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="Mumbai"
-                          value={formData.city}
-                          onChange={(e) =>
-                            setFormData({ ...formData, city: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-md border border-border bg-background focus:ring-2 focus:ring-teal-500"
-                          required
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                          State *
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="Maharashtra"
-                          value={formData.state}
-                          onChange={(e) =>
-                            setFormData({ ...formData, state: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-md border border-border bg-background focus:ring-2 focus:ring-teal-500"
-                          required
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                          Pincode *
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="400001"
-                          value={formData.pincode}
-                          onChange={(e) =>
-                            setFormData({ ...formData, pincode: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-md border border-border bg-background focus:ring-2 focus:ring-teal-500 font-mono"
-                          required
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                          Country
-                        </label>
-                        <input
-                          type="text"
-                          value={formData.country}
-                          onChange={(e) =>
-                            setFormData({ ...formData, country: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-md border border-border bg-background focus:ring-2 focus:ring-teal-500"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Contact Information */}
-                  <div className="space-y-3 pt-3 border-t">
-                    <p className="text-xs font-bold uppercase tracking-wider text-teal-600">
-                      Contact Information
-                    </p>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                          Phone *
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="+91 96015 11596"
-                          value={formData.phone}
-                          onChange={(e) =>
-                            setFormData({ ...formData, phone: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-md border border-border bg-background focus:ring-2 focus:ring-teal-500 font-mono"
-                          required
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                          Email *
-                        </label>
-                        <input
-                          type="email"
-                          placeholder="warehouse@company.com"
-                          value={formData.email}
-                          onChange={(e) =>
-                            setFormData({ ...formData, email: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-md border border-border bg-background focus:ring-2 focus:ring-teal-500"
-                          required
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Settings & Configuration */}
-                  <div className="space-y-3 pt-3 border-t">
-                    <p className="text-xs font-bold uppercase tracking-wider text-teal-600">
-                      Settings & Status
-                    </p>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                          Status
-                        </label>
-                        <select
-                          value={formData.status}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              status: e.target.value as any,
-                            })
-                          }
-                          className="w-full p-2.5 rounded-md border border-border bg-background font-medium focus:ring-2 focus:ring-teal-500"
-                        >
-                          <option value="ACTIVE">ACTIVE</option>
-                          <option value="INACTIVE">INACTIVE</option>
-                        </select>
-                      </div>
-                      <div className="flex items-center pt-5">
-                        <label className="flex items-center gap-2 text-xs font-semibold text-foreground cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={formData.isDefault}
-                            onChange={(e) =>
-                              setFormData({
-                                ...formData,
-                                isDefault: e.target.checked,
-                              })
-                            }
-                            className="rounded border-border text-teal-600 focus:ring-teal-500 h-4 w-4"
-                          />
-                          Set as Default Warehouse
-                        </label>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                        Shiprocket Pickup Location Name (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Primary_Hub_01"
-                        value={formData.shiprocketPickupName}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            shiprocketPickupName: e.target.value,
-                          })
-                        }
-                        className="w-full p-2.5 rounded-md border border-border bg-background text-xs"
-                      />
-                      <p className="text-[11px] text-muted-foreground mt-1">
-                        Optional reference identifier for legacy Shiprocket pickup mapping.
+                      <p className="text-sm font-semibold text-slate-800">Facility Status</p>
+                      <p className="text-xs text-slate-500">
+                        Active warehouses can receive and fulfill orders
                       </p>
                     </div>
                   </div>
+                  <select
+                    value={form.status}
+                    disabled={form.isDefault}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        status: e.target.value as 'ACTIVE' | 'INACTIVE',
+                      })
+                    }
+                    className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 focus:border-[#14B8A6] focus:outline-none disabled:opacity-60"
+                  >
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="INACTIVE">INACTIVE</option>
+                  </select>
                 </div>
 
-                {/* Drawer Footer Actions */}
-                <div className="p-6 border-t bg-muted/20 flex gap-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setShowDrawer(false)}
-                    className="flex-1 cursor-pointer"
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    disabled={submitting}
-                    className="flex-1 bg-primary text-white font-bold cursor-pointer"
-                  >
-                    {submitting ? (
-                      <Loader2 className="h-4 w-4 animate-spin mr-1" />
-                    ) : null}
-                    {editingWarehouse ? 'Update Warehouse' : 'Create Warehouse'}
-                  </Button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* Delete Confirmation Modal */}
-        {deleteId !== null && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-card border border-border/80 rounded-xl max-w-sm w-full p-5 shadow-2xl space-y-4 text-center">
-              <AlertTriangle className="h-10 w-10 text-rose-500 mx-auto" />
-              <h3 className="text-base font-bold text-foreground">
-                Delete Warehouse?
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Are you sure you want to delete this warehouse? If inventory or stock logs are assigned to it, its status will be set to INACTIVE instead of permanent deletion.
-              </p>
-              <div className="flex gap-2 pt-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setDeleteId(null)}
-                  className="flex-1 cursor-pointer"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleDelete}
-                  disabled={deleting}
-                  className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
-                >
-                  {deleting ? (
-                    <Loader2 className="h-4 w-4 animate-spin mr-1" />
-                  ) : null}
-                  Confirm Delete
-                </Button>
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 transition-colors hover:bg-slate-100/70">
+                  <div className="flex items-center gap-3">
+                    <Star className="h-4 w-4 text-[#0F766E]" />
+                    <div>
+                      <p className="text-sm font-semibold text-slate-800">
+                        Set as Default Warehouse
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        Automatically selected for new orders and pickups
+                      </p>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={form.isDefault}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        isDefault: e.target.checked,
+                        status: e.target.checked ? 'ACTIVE' : form.status,
+                      })
+                    }
+                    className="h-4 w-4 rounded border-slate-300 accent-[#0F766E]"
+                  />
+                </label>
               </div>
             </div>
+
+            {/* Sticky Drawer Footer */}
+            <div className="flex items-center justify-end gap-3 border-t border-slate-200/80 bg-slate-50/70 px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                disabled={submitting}
+                className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0F766E] px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#0D655E] disabled:opacity-60"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="h-4 w-4" />
+                    <span>{editingWarehouse ? 'Save Changes' : 'Create Warehouse'}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </SheetContent>
+      </Sheet>
+
+      {/* Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start gap-4">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-bold text-slate-900">Delete Warehouse</h3>
+                <p className="mt-1.5 text-sm text-slate-600">
+                  Are you sure you want to remove{' '}
+                  <span className="font-semibold text-slate-900">{deleteTarget.name}</span> (
+                  <span className="font-mono text-xs">{deleteTarget.code}</span>)? This action
+                  cannot be undone.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+                className="inline-flex h-9 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDelete()}
+                disabled={deleting}
+                className="inline-flex h-9 items-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deleting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="h-4 w-4" />
+                    <span>Delete</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
-        )}
+        </div>
+      )}
       </div>
     </AdminLayout>
   );

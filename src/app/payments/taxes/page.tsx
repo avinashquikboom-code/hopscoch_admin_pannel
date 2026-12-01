@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { DataTable, type ColumnDef } from '@/components/ui/data-table';
 import { AdminLayout } from '@/components/layout/admin-layout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,12 +10,12 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { AppDrawer } from '@/components/ui/app-drawer';
-import { PageHeader } from '@/components/layout/page-header';
+import { ActionButton, PageHeader, StatCard } from '@/components/ui/design-system';
 import { API_BASE, authHeaders } from '@/lib/api';
 import {
   Plus, Edit, Trash2, Percent, Search, Filter, RefreshCw, CheckCircle2, XCircle,
   Eye, Globe, FileText, CheckSquare, Square, ChevronLeft, ChevronRight, ShieldCheck
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
 import { toast } from '@/components/ui/toast';
 
 interface TaxRule {
@@ -372,6 +373,155 @@ export default function TaxesPage() {
     );
   };
 
+  const taxColumns: ColumnDef<TaxRule>[] = [
+    {
+      id: 'select',
+      enableSorting: false,
+      meta: { align: 'center', headerClassName: 'w-10' },
+      header: () => (
+        <button
+          onClick={toggleSelectAll}
+          aria-label="Select all tax rules"
+          className="cursor-pointer border-none bg-transparent"
+        >
+          {selectedIds.length === rules.length && rules.length > 0 ? (
+            <CheckSquare className="h-4 w-4 text-[#0d9488]" />
+          ) : (
+            <Square className="h-4 w-4 text-muted-foreground" />
+          )}
+        </button>
+      ),
+      cell: ({ row }) => (
+        <button
+          onClick={() => toggleSelect(row.original.id)}
+          aria-label={`Select ${row.original.taxCode}`}
+          className="cursor-pointer border-none bg-transparent"
+        >
+          {selectedIds.includes(row.original.id) ? (
+            <CheckSquare className="h-4 w-4 text-[#0d9488]" />
+          ) : (
+            <Square className="h-4 w-4 text-muted-foreground" />
+          )}
+        </button>
+      ),
+    },
+    {
+      accessorKey: 'taxCode',
+      header: 'Tax Code',
+      cell: ({ row }) => <span className="font-mono font-bold text-foreground">{row.original.taxCode}</span>,
+    },
+    {
+      accessorKey: 'name',
+      header: 'Name',
+      cell: ({ row }) => <span className="font-semibold text-foreground">{row.original.name}</span>,
+    },
+    {
+      accessorKey: 'taxType',
+      header: 'Type',
+      cell: ({ row }) => {
+        const t = row.original.taxType?.toLowerCase() || '';
+        return (
+          <Badge
+            variant="outline"
+            className={`text-[10px] font-bold ${
+              t.includes('inclusive')
+                ? 'border-indigo-300 text-indigo-700 bg-indigo-50/50 dark:bg-indigo-950/30 dark:text-indigo-400 dark:border-indigo-800'
+                : t.includes('exclusive')
+                ? 'border-sky-300 text-sky-700 bg-sky-50/50 dark:bg-sky-950/30 dark:text-sky-400 dark:border-sky-800'
+                : 'border-teal-300 text-teal-700 bg-teal-50/50 dark:bg-teal-950/30 dark:text-teal-400 dark:border-teal-800'
+            }`}
+          >
+            {row.original.taxType}
+          </Badge>
+        );
+      },
+    },
+    {
+      accessorKey: 'country',
+      header: 'Country',
+      cell: ({ row }) => <span className="font-bold uppercase">{row.original.country}</span>,
+    },
+    {
+      id: 'cgst',
+      header: 'CGST %',
+      accessorFn: (r) => r.cgst ?? r.rate / 2,
+      cell: ({ getValue }) => <span className="text-muted-foreground">{String(getValue())}%</span>,
+    },
+    {
+      id: 'sgst',
+      header: 'SGST %',
+      accessorFn: (r) => r.sgst ?? r.rate / 2,
+      cell: ({ getValue }) => <span className="text-muted-foreground">{String(getValue())}%</span>,
+    },
+    {
+      id: 'igst',
+      header: 'IGST %',
+      accessorFn: (r) => r.igst ?? r.rate,
+      cell: ({ getValue }) => <span className="text-muted-foreground">{String(getValue())}%</span>,
+    },
+    {
+      accessorKey: 'rate',
+      header: 'Total Rate %',
+      cell: ({ row }) => <span className="text-sm font-black text-emerald-600">{row.original.rate}%</span>,
+    },
+    {
+      accessorKey: 'isActive',
+      header: 'Status',
+      cell: ({ row }) => (
+        <button
+          onClick={() => handleToggleStatus(row.original)}
+          className="inline-flex items-center gap-1.5 cursor-pointer border-none bg-transparent"
+        >
+          {row.original.isActive ? (
+            <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-200 text-[10px]">
+              <CheckCircle2 className="h-3 w-3 mr-1" /> Active
+            </Badge>
+          ) : (
+            <Badge className="bg-gray-100 text-gray-500 border-gray-200 text-[10px]">
+              <XCircle className="h-3 w-3 mr-1" /> Inactive
+            </Badge>
+          )}
+        </button>
+      ),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      meta: { align: 'right' },
+      cell: ({ row }) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
+            onClick={() => setViewingRule(row.original)}
+            title="View Rule Details"
+          >
+            <Eye className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 rounded-lg text-teal-600 hover:bg-teal-50"
+            onClick={() => handleOpenEdit(row.original)}
+            title="Edit Tax Rule"
+          >
+            <Edit className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 rounded-lg text-rose-500 hover:bg-rose-50"
+            onClick={() => handleDelete(row.original.id)}
+            title="Delete Tax Rule"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <AdminLayout>
       <div className="space-y-6 pb-12">
@@ -381,67 +531,62 @@ export default function TaxesPage() {
           titlePart2="Tax Management"
           badgeText="Multi-Country Engine"
           subtitle="Configure GST, VAT, Sales Tax, and country-specific tax rules across all jurisdictions."
+          icon={<Percent className="h-5 w-5" />}
           actions={
-            <div className="flex items-center gap-2">
-              <Button
+            <>
+              <ActionButton
                 variant="outline"
-                size="sm"
                 onClick={fetchTaxes}
-                className="h-10 rounded-lg border-border/50 gap-1.5"
+                icon={<RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />}
               >
-                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                 Refresh
-              </Button>
-              <Button
+              </ActionButton>
+              <ActionButton
+                variant="primary"
                 onClick={handleOpenAdd}
-                className="h-10 rounded-lg gap-2 bg-[#0d9488] hover:bg-[#0c857a] text-white font-bold shadow-md shadow-teal-500/10 cursor-pointer"
+                icon={<Plus className="h-4 w-4" />}
               >
-                <Plus className="h-4 w-4" /> Add Tax Rule
-              </Button>
-            </div>
+                Add Tax Rule
+              </ActionButton>
+            </>
           }
         />
 
         {/* GST & Tax Overview Metrics */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <Card className="border-border/40 bg-card rounded-xl shadow-xs">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold uppercase tracking-wider">
-                <span>Active Rules</span>
-                <Percent className="h-4 w-4 text-[#0d9488]" />
-              </div>
-              <p className="text-2xl font-black mt-2 text-foreground">{rules.filter((r) => r.isActive).length}</p>
-            </CardContent>
-          </Card>
-          <Card className="border-border/40 bg-card rounded-xl shadow-xs">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold uppercase tracking-wider">
-                <span>Countries</span>
-                <Globe className="h-4 w-4 text-blue-500" />
-              </div>
-              <p className="text-2xl font-black mt-2 text-blue-500">
-                {new Set(rules.map((r) => r.country)).size || 1}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="border-border/40 bg-card rounded-xl shadow-xs">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold uppercase tracking-wider">
-                <span>GST Standard</span>
-                <ShieldCheck className="h-4 w-4 text-violet-500" />
-              </div>
-              <p className="text-2xl font-black mt-2 text-violet-500">18%</p>
-            </CardContent>
-          </Card>
-          <Card className="border-border/40 bg-card rounded-xl shadow-xs">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold uppercase tracking-wider">
-                <span>Total Tax Rules</span>
-                <FileText className="h-4 w-4 text-amber-500" />
-              </div>
-              <p className="text-2xl font-black mt-2 text-amber-500">{totalCount}</p>
-            </CardContent>
-          </Card>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            featured
+            tone="teal"
+            label="Active Rules"
+            value={rules.filter((r) => r.isActive).length}
+            subtitle="Currently applied at checkout"
+            icon={<Percent className="h-5 w-5" />}
+            loading={loading}
+          />
+          <StatCard
+            tone="sky"
+            label="Countries"
+            value={new Set(rules.map((r) => r.country)).size || 1}
+            subtitle="Tax jurisdictions covered"
+            icon={<Globe className="h-5 w-5" />}
+            loading={loading}
+          />
+          <StatCard
+            tone="emerald"
+            label="GST Standard"
+            value="18%"
+            subtitle="Default CGST + SGST slab"
+            icon={<ShieldCheck className="h-5 w-5" />}
+            loading={loading}
+          />
+          <StatCard
+            tone="amber"
+            label="Total Tax Rules"
+            value={totalCount}
+            subtitle="All configured tax profiles"
+            icon={<FileText className="h-5 w-5" />}
+            loading={loading}
+          />
         </div>
 
         {/* Search, Filter & Bulk Actions Bar */}
@@ -530,138 +675,16 @@ export default function TaxesPage() {
 
         {/* Tax Rules Table */}
         <Card className="border-border/40 bg-card rounded-xl shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-border/50 bg-muted/40 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  <th className="p-3.5 w-10 text-center">
-                    <button onClick={toggleSelectAll} className="cursor-pointer border-none bg-transparent">
-                      {selectedIds.length === rules.length && rules.length > 0 ? (
-                        <CheckSquare className="h-4 w-4 text-[#0d9488]" />
-                      ) : (
-                        <Square className="h-4 w-4 text-muted-foreground" />
-                      )}
-                    </button>
-                  </th>
-                  <th className="p-3.5">Tax Code</th>
-                  <th className="p-3.5">Name</th>
-                  <th className="p-3.5">Type</th>
-                  <th className="p-3.5">Country</th>
-                  <th className="p-3.5">CGST %</th>
-                  <th className="p-3.5">SGST %</th>
-                  <th className="p-3.5">IGST %</th>
-                  <th className="p-3.5">Total Rate %</th>
-                  <th className="p-3.5">Status</th>
-                  <th className="p-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/30 text-xs font-medium">
-                {loading ? (
-                  <tr>
-                    <td colSpan={11} className="p-8 text-center text-muted-foreground animate-pulse font-semibold">
-                      Loading Tax Rules...
-                    </td>
-                  </tr>
-                ) : rules.length === 0 ? (
-                  <tr>
-                    <td colSpan={11} className="p-8 text-center text-muted-foreground">
-                      No tax rules found matching your filters.
-                    </td>
-                  </tr>
-                ) : (
-                  rules.map((r) => {
-                    const isSelected = selectedIds.includes(r.id);
-                    return (
-                      <tr
-                        key={r.id}
-                        className={`hover:bg-muted/20 transition-colors ${
-                          isSelected ? 'bg-teal-50/30 dark:bg-teal-950/20' : ''
-                        }`}
-                      >
-                        <td className="p-3.5 text-center">
-                          <button onClick={() => toggleSelect(r.id)} className="cursor-pointer border-none bg-transparent">
-                            {isSelected ? (
-                              <CheckSquare className="h-4 w-4 text-[#0d9488]" />
-                            ) : (
-                              <Square className="h-4 w-4 text-muted-foreground" />
-                            )}
-                          </button>
-                        </td>
-                        <td className="p-3.5 font-mono font-bold text-foreground">{r.taxCode}</td>
-                        <td className="p-3.5 font-semibold text-foreground">{r.name}</td>
-                        <td className="p-3.5">
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] font-bold ${
-                              r.taxType?.toLowerCase().includes('inclusive')
-                                ? 'border-indigo-300 text-indigo-700 bg-indigo-50/50 dark:bg-indigo-950/30 dark:text-indigo-400 dark:border-indigo-800'
-                                : r.taxType?.toLowerCase().includes('exclusive')
-                                ? 'border-sky-300 text-sky-700 bg-sky-50/50 dark:bg-sky-950/30 dark:text-sky-400 dark:border-sky-800'
-                                : 'border-teal-300 text-teal-700 bg-teal-50/50 dark:bg-teal-950/30 dark:text-teal-400 dark:border-teal-800'
-                            }`}
-                          >
-                            {r.taxType}
-                          </Badge>
-                        </td>
-                        <td className="p-3.5 font-bold uppercase">{r.country}</td>
-                        <td className="p-3.5 text-muted-foreground">{r.cgst ?? (r.rate / 2)}%</td>
-                        <td className="p-3.5 text-muted-foreground">{r.sgst ?? (r.rate / 2)}%</td>
-                        <td className="p-3.5 text-muted-foreground">{r.igst ?? r.rate}%</td>
-                        <td className="p-3.5 font-black text-emerald-600 text-sm">{r.rate}%</td>
-                        <td className="p-3.5">
-                          <button
-                            onClick={() => handleToggleStatus(r)}
-                            className="inline-flex items-center gap-1.5 cursor-pointer border-none bg-transparent"
-                          >
-                            {r.isActive ? (
-                              <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-200 text-[10px]">
-                                <CheckCircle2 className="h-3 w-3 mr-1" /> Active
-                              </Badge>
-                            ) : (
-                              <Badge className="bg-gray-100 text-gray-500 border-gray-200 text-[10px]">
-                                <XCircle className="h-3 w-3 mr-1" /> Inactive
-                              </Badge>
-                            )}
-                          </button>
-                        </td>
-                        <td className="p-3.5 text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
-                              onClick={() => setViewingRule(r)}
-                              title="View Rule Details"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 rounded-lg text-teal-600 hover:bg-teal-50"
-                              onClick={() => handleOpenEdit(r)}
-                              title="Edit Tax Rule"
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 rounded-lg text-rose-500 hover:bg-rose-50"
-                              onClick={() => handleDelete(r.id)}
-                              title="Delete Tax Rule"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            columns={taxColumns}
+            data={rules}
+            loading={loading}
+            pageSize={false}
+            className="text-xs font-medium"
+            getRowId={(r) => r.id}
+            rowClassName={(r) => (selectedIds.includes(r.id) ? 'bg-teal-50/30 dark:bg-teal-950/20' : undefined)}
+            empty="No tax rules found matching your filters."
+          />
 
           {/* Pagination Controls */}
           <div className="flex items-center justify-between p-4 border-t border-border/40 text-xs text-muted-foreground">
@@ -925,7 +948,7 @@ export default function TaxesPage() {
                     <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
                       GST Component Breakdown (Auto-Calculated)
                     </span>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>
                         <Label className="text-[10px] text-muted-foreground">CGST (%)</Label>
                         <Input

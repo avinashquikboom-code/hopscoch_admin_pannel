@@ -1,71 +1,95 @@
 'use client';
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { useState, useEffect, useMemo } from 'react';
-import { AdminLayout } from '@/components/layout/admin-layout';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import {
   useReactTable,
   getCoreRowModel,
   getPaginationRowModel,
   getSortedRowModel,
+  getFilteredRowModel,
   ColumnDef,
   SortingState,
 } from '@tanstack/react-table';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
-import { PageHeader } from '@/components/layout/page-header';
 import { API_BASE } from '@/lib/api';
-import { Sparkles, Plus, Save, CheckCircle2, AlertCircle, ArrowLeft, Flame, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import Link from 'next/link';
+import {
+  LoyaltyPage,
+  Panel,
+  StatTile,
+  StatGrid,
+  DataTable,
+  SortHeader,
+  SearchInput,
+  EmptyState,
+  FormSheet,
+  FormSection,
+  Field,
+  ToggleRow,
+  Pill,
+  LButton,
+  inputClass,
+  inr,
+  shortDate,
+  type Message,
+  type Tone,
+} from '@/components/loyalty/loyalty-ui';
+import { Flame, Plus, Sparkles, Calendar, Clock, CheckCircle2, XCircle } from '@/components/icons/fa-icons';
+
+const authHeader = () => ({
+  Authorization: `Bearer ${
+    localStorage.getItem('auth_token') || localStorage.getItem('token') || localStorage.getItem('admin_token') || ''
+  }`,
+});
+
+type Status = 'live' | 'scheduled' | 'ended' | 'paused';
+
+function campaignStatus(c: any): Status {
+  const now = Date.now();
+  const start = c.startsAt ? new Date(c.startsAt).getTime() : 0;
+  const end = c.endsAt ? new Date(c.endsAt).getTime() : Infinity;
+  if (end < now) return 'ended';
+  if (!c.isActive) return 'paused';
+  if (start > now) return 'scheduled';
+  return 'live';
+}
+
+const STATUS: Record<Status, { label: string; tone: Tone }> = {
+  live: { label: 'Live', tone: 'teal' },
+  scheduled: { label: 'Scheduled', tone: 'cyan' },
+  paused: { label: 'Paused', tone: 'amber' },
+  ended: { label: 'Ended', tone: 'slate' },
+};
+
+const emptyForm = () => ({
+  title: '',
+  description: '',
+  code: '',
+  bonusPoints: 100,
+  multiplier: 1.5,
+  minOrderAmount: 500,
+  startsAt: new Date().toISOString().split('T')[0],
+  endsAt: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+  isActive: true,
+});
 
 export default function CampaignsAdminPage() {
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<Message>(null);
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [filter, setFilter] = useState('');
+  const [form, setForm] = useState(emptyForm);
 
-  const [form, setForm] = useState({
-    title: '',
-    description: '',
-    code: '',
-    bonusPoints: 100,
-    multiplier: 1.5,
-    minOrderAmount: 500,
-    startsAt: new Date().toISOString().split('T')[0],
-    endsAt: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-    isActive: true,
-  });
+  const set = (key: string, val: any) => setForm((f) => ({ ...f, [key]: val }));
 
   const fetchCampaigns = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/loyalty/campaigns`, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('auth_token') || localStorage.getItem('token') || localStorage.getItem('admin_token') || ''}`,
-        },
-      });
+      const res = await fetch(`${API_BASE}/loyalty/campaigns`, { headers: authHeader() });
       const json = await res.json();
-      if (json.success) {
-        setCampaigns(json.data || []);
-      }
+      if (json.success) setCampaigns(json.data || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -77,44 +101,29 @@ export default function CampaignsAdminPage() {
     fetchCampaigns();
   }, []);
 
-  const [sorting, setSorting] = useState<SortingState>([]);
-
-  const campaignColumns = useMemo<ColumnDef<any>[]>(() => [
-    { accessorKey: 'title', header: 'Name' },
-    { accessorKey: 'code', header: 'Code' },
-    { accessorKey: 'bonusPoints', header: 'Bonus Points' },
-    { accessorKey: 'multiplier', header: 'Multiplier' },
-    { accessorKey: 'minOrderAmount', header: 'Min Order' },
-    { accessorKey: 'isActive', header: 'Status' },
-  ], []);
-
-  const campaignTable = useReactTable({
-    data: campaigns,
-    columns: campaignColumns,
-    state: { sorting },
-    onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageSize: 10 } },
-  });
+  const openCreate = () => {
+    setForm(emptyForm());
+    setMessage(null);
+    setSheetOpen(true);
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (form.endsAt < form.startsAt) {
+      setMessage({ type: 'error', text: 'End date must be on or after the start date.' });
+      return;
+    }
     setSaving(true);
     setMessage(null);
     try {
       const res = await fetch(`${API_BASE}/loyalty/admin/campaigns`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('auth_token') || localStorage.getItem('token') || localStorage.getItem('admin_token') || ''}`,
-        },
+        headers: { 'Content-Type': 'application/json', ...authHeader() },
         body: JSON.stringify(form),
       });
       const json = await res.json();
       if (json.success) {
-        setMessage({ type: 'success', text: 'Campaign saved successfully!' });
+        setMessage({ type: 'success', text: 'Campaign created.' });
         fetchCampaigns();
         setTimeout(() => setSheetOpen(false), 800);
       } else {
@@ -127,269 +136,236 @@ export default function CampaignsAdminPage() {
     }
   };
 
+  const columns = useMemo<ColumnDef<any>[]>(
+    () => [
+      {
+        accessorKey: 'title',
+        header: ({ column }) => <SortHeader column={column} label="Campaign" />,
+        cell: ({ row }) => (
+          <div className="min-w-0">
+            <p className="max-w-[240px] truncate font-medium text-foreground">{row.original.title}</p>
+            <p className="max-w-[240px] truncate text-[11px] text-muted-foreground">
+              {row.original.description || 'No description'}
+            </p>
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'code',
+        header: 'Code',
+        cell: ({ row }) =>
+          row.original.code ? (
+            <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
+              {row.original.code}
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">Automatic</span>
+          ),
+      },
+      {
+        accessorKey: 'bonusPoints',
+        header: ({ column }) => <SortHeader column={column} label="Bonus" />,
+        cell: ({ row }) => <Pill tone="amber">+{Number(row.original.bonusPoints || 0).toLocaleString()} pts</Pill>,
+      },
+      {
+        accessorKey: 'multiplier',
+        header: ({ column }) => <SortHeader column={column} label="Multiplier" />,
+        cell: ({ row }) => (
+          <span className="font-medium tabular-nums text-foreground">{Number(row.original.multiplier || 1).toFixed(1)}×</span>
+        ),
+      },
+      {
+        accessorKey: 'minOrderAmount',
+        header: 'Min. order',
+        cell: ({ row }) => <span className="tabular-nums text-muted-foreground">{inr(row.original.minOrderAmount, 0)}</span>,
+      },
+      {
+        id: 'window',
+        accessorFn: (c) => (c.startsAt ? new Date(c.startsAt).getTime() : 0),
+        header: ({ column }) => <SortHeader column={column} label="Runs" />,
+        cell: ({ row }) => (
+          <span className="text-xs text-muted-foreground">
+            {shortDate(row.original.startsAt)} → {shortDate(row.original.endsAt)}
+          </span>
+        ),
+      },
+      {
+        id: 'status',
+        header: 'Status',
+        cell: ({ row }) => {
+          const s = STATUS[campaignStatus(row.original)];
+          return <Pill tone={s.tone}>{s.label}</Pill>;
+        },
+      },
+    ],
+    []
+  );
+
+  const table = useReactTable({
+    data: campaigns,
+    columns,
+    state: { sorting, globalFilter: filter },
+    onSortingChange: setSorting,
+    onGlobalFilterChange: setFilter,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: { pagination: { pageSize: 10 } },
+  });
+
+  const counts = campaigns.reduce(
+    (acc, c) => {
+      acc[campaignStatus(c)]++;
+      return acc;
+    },
+    { live: 0, scheduled: 0, paused: 0, ended: 0 } as Record<Status, number>
+  );
+
   return (
-    <AdminLayout>
-      <div className="space-y-8 p-6 max-w-[1400px] mx-auto">
-        <PageHeader
-          titlePart1="Promotional Reward"
-          titlePart2="Campaigns"
-          badgeText="BONUS MULTIPLIER CAMPAIGNS"
-          subtitle="Create promotional bonus point multipliers, date-window events, and campaign codes."
-          icon={<Flame className="h-8 w-8 text-purple-500" />}
-          actions={
-            <Button onClick={() => setSheetOpen(true)} className="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white font-bold shadow-md shadow-purple-500/25">
-              <Plus className="mr-2 h-4 w-4" /> Create Campaign
-            </Button>
+    <LoyaltyPage
+      title="Reward"
+      accent="Campaigns"
+      subtitle="Time-limited bonus points and multipliers for sales events."
+      actions={
+        <LButton onClick={openCreate}>
+          <Plus className="h-3.5 w-3.5" /> New campaign
+        </LButton>
+      }
+    >
+      <StatGrid>
+        <StatTile label="Live now" value={counts.live} sub="Currently boosting points" icon={Flame} tone="teal" loading={loading} />
+        <StatTile label="Scheduled" value={counts.scheduled} sub="Start in the future" icon={Clock} tone="cyan" loading={loading} delay={0.05} />
+        <StatTile label="Paused" value={counts.paused} sub="Turned off before ending" icon={XCircle} tone="amber" loading={loading} delay={0.1} />
+        <StatTile label="Ended" value={counts.ended} sub="Past end date" icon={CheckCircle2} tone="slate" loading={loading} delay={0.15} />
+      </StatGrid>
+
+      <Panel
+        title="All campaigns"
+        icon={Sparkles}
+        flush
+        delay={0.1}
+        actions={<SearchInput value={filter} onChange={setFilter} placeholder="Search campaigns…" />}
+      >
+        <DataTable
+          table={table}
+          loading={loading}
+          noun="campaigns"
+          empty={
+            <div className="flex flex-col items-center">
+              <EmptyState icon={Flame} title="No campaigns yet" hint="Create one to boost points during a sale or festival." />
+              {!filter && (
+                <LButton size="sm" onClick={openCreate} className="-mt-6 mb-8">
+                  <Plus className="h-3 w-3" /> New campaign
+                </LButton>
+              )}
+            </div>
           }
         />
+      </Panel>
 
-        <Card className="border-border/60 shadow-sm">
-          <CardHeader className="border-b border-border/40 pb-4">
-            <CardTitle className="text-base font-bold flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-purple-500" /> Active & Scheduled Campaigns
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Live promotional windows with bonus point multipliers.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/30">
-                  <TableHead className="font-bold">
-                    <Button variant="ghost" onClick={() => campaignTable.getColumn('title')?.toggleSorting(campaignTable.getColumn('title')?.getIsSorted() === 'asc')} className="p-0 font-bold hover:bg-transparent text-xs">
-                      Campaign Name <ArrowUpDown className="ml-1 h-3 w-3" />
-                    </Button>
-                  </TableHead>
-                  <TableHead className="font-bold">Code</TableHead>
-                  <TableHead className="font-bold">
-                    <Button variant="ghost" onClick={() => campaignTable.getColumn('bonusPoints')?.toggleSorting(campaignTable.getColumn('bonusPoints')?.getIsSorted() === 'asc')} className="p-0 font-bold hover:bg-transparent text-xs">
-                      Bonus Points <ArrowUpDown className="ml-1 h-3 w-3" />
-                    </Button>
-                  </TableHead>
-                  <TableHead className="font-bold">
-                    <Button variant="ghost" onClick={() => campaignTable.getColumn('multiplier')?.toggleSorting(campaignTable.getColumn('multiplier')?.getIsSorted() === 'asc')} className="p-0 font-bold hover:bg-transparent text-xs">
-                      Multiplier <ArrowUpDown className="ml-1 h-3 w-3" />
-                    </Button>
-                  </TableHead>
-                  <TableHead className="font-bold">Min Order (₹)</TableHead>
-                  <TableHead className="font-bold">Duration Window</TableHead>
-                  <TableHead className="font-bold text-right">Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {campaignTable.getRowModel().rows.length ? (
-                  campaignTable.getRowModel().rows.map((row) => {
-                  const c = row.original;
-                  return (
-                    <TableRow key={row.id} className="hover:bg-muted/40 transition-colors">
-                      <TableCell className="font-medium text-xs">
-                        <div className="font-bold text-foreground">{c.title}</div>
-                        <div className="text-[11px] text-muted-foreground">{c.description || 'No description'}</div>
-                      </TableCell>
-                      <TableCell className="text-xs font-mono font-bold text-purple-600">{c.code || 'GLOBAL'}</TableCell>
-                      <TableCell className="text-xs">
-                        <Badge className="bg-amber-500/15 text-amber-600 border border-amber-500/30">
-                          +{c.bonusPoints || 0} Bonus Pts
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-xs font-bold text-purple-600">{c.multiplier || 1.0}x</TableCell>
-                      <TableCell className="text-xs font-semibold">₹{Number(c.minOrderAmount || 0).toLocaleString('en-IN')}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {new Date(c.startsAt).toLocaleDateString()} — {new Date(c.endsAt).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {c.isActive ? (
-                          <Badge className="bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 font-bold">
-                            Active
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="bg-muted text-muted-foreground">
-                            Ended
-                          </Badge>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                  })
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground text-xs">
-                      {loading ? 'Loading promotional campaigns...' : 'No active campaigns created.'}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-            {campaigns.length > 0 && (
-              <div className="flex items-center justify-between p-3 border-t border-border/30 bg-muted/10 text-xs">
-                <span className="text-muted-foreground font-semibold">
-                  {campaignTable.getFilteredRowModel().rows.length} of {campaigns.length} campaigns
-                </span>
-                <div className="flex items-center gap-1">
-                  <Button variant="outline" size="icon" className="h-7 w-7 rounded-lg" onClick={() => campaignTable.previousPage()} disabled={!campaignTable.getCanPreviousPage()}>
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                  </Button>
-                  <span className="px-2 font-bold text-foreground text-[11px]">
-                    {campaignTable.getState().pagination.pageIndex + 1} / {campaignTable.getPageCount() || 1}
-                  </span>
-                  <Button variant="outline" size="icon" className="h-7 w-7 rounded-lg" onClick={() => campaignTable.nextPage()} disabled={!campaignTable.getCanNextPage()}>
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      <FormSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        title="New campaign"
+        description="Boost points for a limited time"
+        icon={Flame}
+        formId="campaign-form"
+        submitLabel="Create campaign"
+        saving={saving}
+        message={message}
+      >
+        <form id="campaign-form" onSubmit={handleSave} className="space-y-6">
+          <FormSection title="Details" icon={Flame}>
+            <Field label="Name" htmlFor="title">
+              <input
+                id="title"
+                required
+                placeholder="e.g. Festival double points"
+                value={form.title}
+                onChange={(e) => set('title', e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Description (optional)" htmlFor="description">
+              <textarea
+                id="description"
+                rows={2}
+                placeholder="What customers should know"
+                value={form.description}
+                onChange={(e) => set('description', e.target.value)}
+                className={`${inputClass} h-auto py-2`}
+              />
+            </Field>
+            <Field label="Promo code (optional)" htmlFor="code" hint="Leave empty to apply automatically">
+              <input
+                id="code"
+                placeholder="e.g. FESTIVAL2026"
+                value={form.code}
+                onChange={(e) => set('code', e.target.value.toUpperCase())}
+                className={`${inputClass} font-mono uppercase`}
+              />
+            </Field>
+          </FormSection>
 
-        {/* Create Campaign Sheet */}
-        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-          <SheetContent className="sm:max-w-lg w-full bg-card/95 backdrop-blur-2xl border-l border-border/40 shadow-2xl p-0 overflow-y-auto flex flex-col">
-            {/* Header Banner */}
-            <SheetHeader className="relative overflow-hidden bg-gradient-to-r from-purple-500/20 via-indigo-600/15 to-amber-500/20 p-6 pr-12 border-b border-border/60 text-left space-y-0">
-              <div className="flex items-center gap-3.5">
-                <div className="h-12 w-12 rounded-2xl bg-purple-500/20 border border-purple-500/40 text-purple-500 flex items-center justify-center shrink-0 shadow-md">
-                  <Flame className="h-6 w-6" />
-                </div>
-                <div>
-                  <SheetTitle className="text-xl font-extrabold text-foreground tracking-tight">
-                    Create Reward Campaign
-                  </SheetTitle>
-                  <SheetDescription className="text-xs text-muted-foreground mt-1">
-                    Launch a promotional point multiplier campaign for sales events
-                  </SheetDescription>
-                </div>
-              </div>
-            </SheetHeader>
-
-            {/* Form Body */}
-            <div className="p-6 space-y-5 flex-1">
-              {message && (
-                <div
-                  className={`p-4 rounded-xl flex items-center gap-3 text-xs font-semibold shadow-sm ${
-                    message.type === 'success' ? 'bg-emerald-500/15 text-emerald-600 border border-emerald-500/30' : 'bg-red-500/15 text-red-600 border border-red-500/30'
-                  }`}
-                >
-                  {message.type === 'success' ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
-                  {message.text}
-                </div>
-              )}
-
-              <form id="campaign-form" onSubmit={handleSave} className="space-y-5">
-                {/* General Info Card */}
-                <div className="p-4 rounded-2xl bg-muted/20 border border-border/50 space-y-4">
-                  <div className="text-xs font-bold text-foreground flex items-center gap-1.5 border-b border-border/40 pb-2">
-                    <Flame className="h-4 w-4 text-purple-500" /> Campaign Identification
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold">Campaign Title</Label>
-                    <Input
-                      placeholder="e.g. Festival Double Points Bonus"
-                      value={form.title}
-                      onChange={(e) => setForm({ ...form, title: e.target.value })}
-                      required
-                      className="bg-card/80 border-border/80 font-semibold h-10 rounded-xl focus:border-purple-500"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold">Promo Code (Optional)</Label>
-                    <Input
-                      placeholder="e.g. FESTIVAL2026"
-                      value={form.code}
-                      onChange={(e) => setForm({ ...form, code: e.target.value })}
-                      className="bg-card/80 border-border/80 font-mono font-semibold h-10 rounded-xl focus:border-purple-500 uppercase"
-                    />
-                  </div>
-                </div>
-
-                {/* Multiplier & Bonus Points Card */}
-                <div className="p-4 rounded-2xl bg-muted/20 border border-border/50 space-y-4">
-                  <div className="text-xs font-bold text-foreground flex items-center gap-1.5 border-b border-border/40 pb-2">
-                    <Sparkles className="h-4 w-4 text-amber-500" /> Multipliers & Qualifications
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold">Bonus Points</Label>
-                      <Input
-                        type="number"
-                        value={form.bonusPoints}
-                        onChange={(e) => setForm({ ...form, bonusPoints: Number(e.target.value) })}
-                        className="bg-card/80 border-border/80 font-semibold h-10 rounded-xl"
-                      />
-                      <p className="text-[10px] text-muted-foreground">Fixed bonus pts</p>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold">Multiplier</Label>
-                      <Input
-                        type="number"
-                        step="0.1"
-                        value={form.multiplier}
-                        onChange={(e) => setForm({ ...form, multiplier: Number(e.target.value) })}
-                        className="bg-card/80 border-border/80 font-semibold h-10 rounded-xl"
-                      />
-                      <p className="text-[10px] text-muted-foreground">e.g. 2.0 = 2x Boost</p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold">Min Order Subtotal (₹ INR)</Label>
-                    <Input
-                      type="number"
-                      value={form.minOrderAmount}
-                      onChange={(e) => setForm({ ...form, minOrderAmount: Number(e.target.value) })}
-                      className="bg-card/80 border-border/80 font-semibold h-10 rounded-xl"
-                    />
-                    <p className="text-[11px] text-muted-foreground">Minimum cart total to trigger bonus multiplier</p>
-                  </div>
-                </div>
-
-                {/* Campaign Schedule Card */}
-                <div className="p-4 rounded-2xl bg-muted/20 border border-border/50 space-y-4">
-                  <div className="text-xs font-bold text-foreground flex items-center gap-1.5 border-b border-border/40 pb-2">
-                    <Plus className="h-4 w-4 text-indigo-500" /> Campaign Schedule
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold">Start Date</Label>
-                      <Input
-                        type="date"
-                        value={form.startsAt}
-                        onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
-                        className="bg-card/80 border-border/80 font-semibold h-10 rounded-xl"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold">End Date</Label>
-                      <Input
-                        type="date"
-                        value={form.endsAt}
-                        onChange={(e) => setForm({ ...form, endsAt: e.target.value })}
-                        className="bg-card/80 border-border/80 font-semibold h-10 rounded-xl"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </form>
+          <FormSection title="Reward" icon={Sparkles}>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Bonus points" htmlFor="bonusPoints" hint="Fixed extra points">
+                <input
+                  id="bonusPoints"
+                  type="number"
+                  value={form.bonusPoints}
+                  onChange={(e) => set('bonusPoints', Number(e.target.value))}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Multiplier" htmlFor="multiplier" hint="2.0 = double points">
+                <input
+                  id="multiplier"
+                  type="number"
+                  step="0.1"
+                  value={form.multiplier}
+                  onChange={(e) => set('multiplier', Number(e.target.value))}
+                  className={inputClass}
+                />
+              </Field>
             </div>
+            <Field label="Minimum order (₹)" htmlFor="minOrderAmount" hint="Cart total needed to qualify">
+              <input
+                id="minOrderAmount"
+                type="number"
+                value={form.minOrderAmount}
+                onChange={(e) => set('minOrderAmount', Number(e.target.value))}
+                className={inputClass}
+              />
+            </Field>
+          </FormSection>
 
-            {/* Sticky Action Footer */}
-            <div className="sticky bottom-0 bg-card/90 backdrop-blur-md p-4 border-t border-border/40 flex justify-end gap-3 shrink-0">
-              <Button type="button" variant="outline" onClick={() => setSheetOpen(false)} className="h-11 px-5 rounded-xl font-semibold">
-                Cancel
-              </Button>
-              <Button form="campaign-form" type="submit" disabled={saving} className="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white font-extrabold h-11 px-6 rounded-xl shadow-lg shadow-purple-500/25 transition-all hover:scale-[1.01] active:scale-[0.99]">
-                <Save className="mr-2 h-4 w-4" /> {saving ? 'Creating Campaign...' : 'Create Campaign'}
-              </Button>
+          <FormSection title="Schedule" icon={Calendar}>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Starts" htmlFor="startsAt">
+                <input id="startsAt" type="date" value={form.startsAt} onChange={(e) => set('startsAt', e.target.value)} className={inputClass} />
+              </Field>
+              <Field label="Ends" htmlFor="endsAt">
+                <input
+                  id="endsAt"
+                  type="date"
+                  min={form.startsAt}
+                  value={form.endsAt}
+                  onChange={(e) => set('endsAt', e.target.value)}
+                  className={inputClass}
+                />
+              </Field>
             </div>
-          </SheetContent>
-        </Sheet>
-      </div>
-    </AdminLayout>
+            <ToggleRow
+              label="Active"
+              description="Turn off to save it without running it"
+              checked={form.isActive}
+              onChange={(v) => set('isActive', v)}
+            />
+          </FormSection>
+        </form>
+      </FormSheet>
+    </LoyaltyPage>
   );
 }

@@ -66,7 +66,7 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
 import { AnimatePresence, motion } from 'framer-motion';
 
 
@@ -92,8 +92,8 @@ const statusConfig = {
 };
 
 const customerGradients = [
-  'from-pink-400 to-rose-500 text-white',
-  'from-purple-400 to-indigo-500 text-white',
+  'from-sky-400 to-rose-500 text-white',
+  'from-teal-400 to-indigo-500 text-white',
   'from-blue-400 to-cyan-500 text-white',
   'from-emerald-400 to-teal-500 text-white',
   'from-amber-400 to-orange-500 text-white',

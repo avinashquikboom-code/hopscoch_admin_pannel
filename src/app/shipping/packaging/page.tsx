@@ -1,16 +1,21 @@
 'use client';
 
 import { useState } from 'react';
-import { AdminLayout } from '@/components/layout/admin-layout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Box, Package, Weight, Ruler, Edit, Trash2, Plus } from 'lucide-react';
-import { PageHeader } from '@/components/layout/page-header';
-import { AppDrawer } from '@/components/ui/app-drawer';
-import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
+import { motion } from 'framer-motion';
+import { DataTable, type ColumnDef } from '@/components/ui/data-table';
+import { cn } from '@/lib/utils';
+import {
+  ShippingPage,
+  DataSourceNote,
+  Panel,
+  Pill,
+  LButton,
+  FormSheet,
+  Field,
+  ToggleRow,
+  inputClass,
+} from '@/components/shipping/shipping-ui';
+import { Box, Package, Weight, Ruler, Edit, Trash2, Plus, Star, CheckCircle2 } from '@/components/icons/fa-icons';
 
 interface PackageType {
   id: string;
@@ -18,215 +23,228 @@ interface PackageType {
   size: string;
   weight: string;
   maxWeight: number;
-  icon: any;
-  color: string;
-  bg: string;
   isDefault: boolean;
 }
 
+// Example data — not connected to the server yet.
 const initialPackagingTypes: PackageType[] = [
-  { id: '1', name: 'Standard Poly Bag', size: '30×40 cm', weight: '≤0.5 kg', maxWeight: 0.5, icon: Package, color: 'text-blue-500', bg: 'bg-blue-500/10', isDefault: true },
-  { id: '2', name: 'Small Box', size: '15×15×10 cm', weight: '≤1 kg', maxWeight: 1, icon: Box, color: 'text-[#14b8a6]', bg: 'bg-[#14b8a6]/10', isDefault: false },
-  { id: '3', name: 'Medium Box', size: '25×25×20 cm', weight: '≤3 kg', maxWeight: 3, icon: Box, color: 'text-violet-500', bg: 'bg-violet-500/10', isDefault: false },
-  { id: '4', name: 'Large Box', size: '40×40×30 cm', weight: '≤5 kg', maxWeight: 5, icon: Box, color: 'text-amber-500', bg: 'bg-amber-500/10', isDefault: false },
-  { id: '5', name: 'Fragile Pack', size: 'Custom', weight: 'Any', maxWeight: 3, icon: Package, color: 'text-rose-500', bg: 'bg-rose-500/10', isDefault: false },
+  { id: '1', name: 'Standard poly bag', size: '30×40 cm', weight: '≤0.5 kg', maxWeight: 0.5, isDefault: true },
+  { id: '2', name: 'Small box', size: '15×15×10 cm', weight: '≤1 kg', maxWeight: 1, isDefault: false },
+  { id: '3', name: 'Medium box', size: '25×25×20 cm', weight: '≤3 kg', maxWeight: 3, isDefault: false },
+  { id: '4', name: 'Large box', size: '40×40×30 cm', weight: '≤5 kg', maxWeight: 5, isDefault: false },
+  { id: '5', name: 'Fragile pack', size: 'Custom', weight: 'Any', maxWeight: 3, isDefault: false },
 ];
 
 const packagingRules = [
-  { rule: 'Items ≤ 500g', pack: 'Standard Poly Bag', courier: 'Auto' },
-  { rule: '500g – 1kg', pack: 'Small Box', courier: 'Auto' },
-  { rule: '1kg – 3kg', pack: 'Medium Box', courier: 'Auto' },
-  { rule: '3kg – 5kg', pack: 'Large Box', courier: 'Auto' },
-  { rule: 'Fragile Tag', pack: 'Fragile Pack', courier: 'Blue Dart' },
+  { rule: 'Items ≤ 500 g', pack: 'Standard poly bag', courier: 'Auto' },
+  { rule: '500 g – 1 kg', pack: 'Small box', courier: 'Auto' },
+  { rule: '1 kg – 3 kg', pack: 'Medium box', courier: 'Auto' },
+  { rule: '3 kg – 5 kg', pack: 'Large box', courier: 'Auto' },
+  { rule: 'Tagged fragile', pack: 'Fragile pack', courier: 'Blue Dart' },
 ];
+
+const ruleColumns: ColumnDef<(typeof packagingRules)[number]>[] = [
+  { accessorKey: 'rule', header: 'When', cell: ({ row }) => <span className="font-medium text-foreground">{row.original.rule}</span> },
+  { accessorKey: 'pack', header: 'Use package', cell: ({ row }) => <span className="text-muted-foreground">{row.original.pack}</span> },
+  {
+    accessorKey: 'courier',
+    header: 'Courier',
+    cell: ({ row }) => <Pill tone={row.original.courier === 'Auto' ? 'slate' : 'teal'}>{row.original.courier}</Pill>,
+  },
+];
+
+const emptyForm = { name: '', size: '', weight: '', maxWeight: '', isDefault: false };
+const isBag = (name: string) => name.toLowerCase().includes('bag');
 
 export default function PackagingPage() {
   const [types, setTypes] = useState<PackageType[]>(initialPackagingTypes);
   const [open, setOpen] = useState(false);
   const [editingType, setEditingType] = useState<PackageType | null>(null);
-  const [form, setForm] = useState({ name: '', size: '', weight: '', maxWeight: '', isDefault: false });
+  const [form, setForm] = useState(emptyForm);
+  const [testWeight, setTestWeight] = useState('1.2');
 
-  const handleOpenAdd = () => {
+  const openCreate = () => {
     setEditingType(null);
-    setForm({ name: '', size: '', weight: '', maxWeight: '', isDefault: false });
+    setForm(emptyForm);
     setOpen(true);
   };
-
-  const handleOpenEdit = (t: PackageType) => {
+  const openEdit = (t: PackageType) => {
     setEditingType(t);
-    setForm({
-      name: t.name,
-      size: t.size,
-      weight: t.weight,
-      maxWeight: String(t.maxWeight),
-      isDefault: t.isDefault,
-    });
+    setForm({ name: t.name, size: t.size, weight: t.weight, maxWeight: String(t.maxWeight), isDefault: t.isDefault });
     setOpen(true);
   };
 
-  const handleAddOrUpdate = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    let updatedTypes = [...types];
-    
-    const newOrUpdated: PackageType = {
+    const maxWeight = Number(form.maxWeight) || 0;
+    const item: PackageType = {
       id: editingType ? editingType.id : String(Date.now()),
       name: form.name,
       size: form.size,
-      weight: form.weight,
-      maxWeight: Number(form.maxWeight) || 0,
-      icon: form.name.toLowerCase().includes('bag') ? Package : Box,
-      color: form.isDefault ? 'text-[#14b8a6]' : 'text-blue-500',
-      bg: form.isDefault ? 'bg-[#14b8a6]/10' : 'bg-blue-500/10',
+      weight: form.weight || `≤${maxWeight} kg`,
+      maxWeight,
       isDefault: form.isDefault,
     };
-
-    if (form.isDefault) {
-      updatedTypes = updatedTypes.map(t => ({ ...t, isDefault: false }));
-    }
-
-    if (editingType) {
-      updatedTypes = updatedTypes.map(t => (t.id === editingType.id ? newOrUpdated : t));
-    } else {
-      updatedTypes.push(newOrUpdated);
-    }
-
-    setTypes(updatedTypes);
+    setTypes((prev) => {
+      let next = form.isDefault ? prev.map((t) => ({ ...t, isDefault: false })) : [...prev];
+      next = editingType ? next.map((t) => (t.id === editingType.id ? item : t)) : [...next, item];
+      return next;
+    });
     setOpen(false);
   };
 
-  const handleDelete = (id: string) => {
-    setTypes(prev => prev.filter(t => t.id !== id));
+  const handleDelete = (t: PackageType) => {
+    if (confirm(`Delete "${t.name}"?`)) setTypes((prev) => prev.filter((x) => x.id !== t.id));
   };
 
-  return (
-    <AdminLayout>
-      <div className="space-y-8 pb-12">
-        <PageHeader
-          titlePart1="Shipping"
-          titlePart2="Packaging Sizes"
-          badgeText="Logistics Command Center"
-          subtitle="Define packaging types and auto-assignment rules."
-          actions={
-            <Button onClick={handleOpenAdd} className="rounded-md gap-2 bg-primary text-white hover:bg-primary/95 shadow-sm shadow-[#14b8a6]/10 cursor-pointer">
-              <Plus className="h-4 w-4" /> Add Package Type
-            </Button>
-          }
-        />
+  const heaviest = Math.max(1, ...types.map((t) => t.maxWeight));
+  const w = Number(testWeight) || 0;
+  const fit = [...types].filter((t) => t.maxWeight >= w).sort((a, b) => a.maxWeight - b.maxWeight)[0];
 
-        <AppDrawer
-          title={editingType ? 'Edit Package Type' : 'Add Package Type'}
-          subtitle={editingType ? 'Modify the selected packaging profile.' : 'Create a new packaging dimension profile.'}
-          open={open}
-          onClose={setOpen}
-          onSubmit={handleAddOrUpdate}
-        >
-          <div className="space-y-6">
-            <div className="space-y-3">
-              <Label className="text-sm font-semibold">Package Name *</Label>
-              <Input required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. Standard Box" className="h-11 rounded-lg" />
-            </div>
-            <div className="space-y-3">
-              <Label className="text-sm font-semibold">Dimensions (Size) *</Label>
-              <Input required value={form.size} onChange={e => setForm({ ...form, size: e.target.value })} placeholder="e.g. 20×20×15 cm" className="h-11 rounded-lg" />
-            </div>
-            <div className="space-y-3">
-              <Label className="text-sm font-semibold">Max Weight Label *</Label>
-              <Input required value={form.weight} onChange={e => setForm({ ...form, weight: e.target.value })} placeholder="e.g. ≤2 kg" className="h-11 rounded-lg" />
-            </div>
-            <div className="space-y-3">
-              <Label className="text-sm font-semibold">Max Weight (Numeric kg) *</Label>
-              <Input type="number" required step="0.1" value={form.maxWeight} onChange={e => setForm({ ...form, maxWeight: e.target.value })} placeholder="e.g. 2" className="h-11 rounded-lg" />
-            </div>
-            <div className="flex items-center justify-between border-t border-border/30 pt-4">
-              <div className="space-y-0.5">
-                <Label className="text-sm font-semibold">Default Package</Label>
-                <p className="text-xs text-muted-foreground">Make this the default auto-selected packaging</p>
+  return (
+    <ShippingPage
+      title="Packaging"
+      accent="Sizes"
+      subtitle="The boxes and bags you ship in, and which one is used for each order."
+      actions={
+        <LButton onClick={openCreate}>
+          <Plus className="h-3.5 w-3.5" /> Add package
+        </LButton>
+      }
+    >
+      <DataSourceNote kind="sample" />
+
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {types.map((p, i) => {
+          const Icon = isBag(p.name) ? Package : Box;
+          return (
+            <motion.li
+              key={p.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.04 }}
+              className={cn(
+                'rounded-2xl border bg-card p-5 shadow-sm transition-colors hover:border-teal-600/40',
+                p.isDefault ? 'border-teal-600/40' : 'border-border/70'
+              )}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className={cn('rounded-xl p-2.5', p.isDefault ? 'bg-teal-700 text-white' : 'bg-muted text-muted-foreground')}>
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="font-semibold text-foreground">{p.name}</p>
+                    {p.isDefault && (
+                      <Pill tone="teal" className="mt-0.5">
+                        <Star className="h-2.5 w-2.5" /> Default
+                      </Pill>
+                    )}
+                  </div>
+                </div>
+                <div className="flex gap-1">
+                  <LButton size="sm" variant="ghost" onClick={() => openEdit(p)} aria-label={`Edit ${p.name}`}>
+                    <Edit className="h-3.5 w-3.5" />
+                  </LButton>
+                  {!p.isDefault && (
+                    <LButton
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleDelete(p)}
+                      aria-label={`Delete ${p.name}`}
+                      className="text-rose-500 hover:bg-rose-500/10 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </LButton>
+                  )}
+                </div>
               </div>
-              <Switch checked={form.isDefault} onCheckedChange={checked => setForm({ ...form, isDefault: checked })} />
+
+              <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <dt className="flex items-center gap-1 text-muted-foreground">
+                    <Ruler className="h-3 w-3" /> Size
+                  </dt>
+                  <dd className="mt-0.5 font-medium text-foreground">{p.size}</dd>
+                </div>
+                <div>
+                  <dt className="flex items-center gap-1 text-muted-foreground">
+                    <Weight className="h-3 w-3" /> Holds
+                  </dt>
+                  <dd className="mt-0.5 font-medium text-foreground">{p.weight}</dd>
+                </div>
+              </dl>
+              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted" title={`${p.maxWeight} kg capacity`}>
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${(p.maxWeight / heaviest) * 100}%` }}
+                  transition={{ duration: 0.7, delay: 0.2 + i * 0.05 }}
+                  className="h-full rounded-full bg-teal-600"
+                />
+              </div>
+            </motion.li>
+          );
+        })}
+      </ul>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <Panel title="Which package?" description="Find the smallest package for a parcel weight" icon={Weight} className="lg:col-span-5" delay={0.1}>
+          <Field label="Parcel weight (kg)" htmlFor="tw">
+            <input id="tw" type="number" min="0" step="0.1" value={testWeight} onChange={(e) => setTestWeight(e.target.value)} className={inputClass} />
+          </Field>
+          <div
+            className={cn(
+              'mt-4 flex items-center gap-3 rounded-xl border px-4 py-3',
+              fit ? 'border-teal-500/30 bg-teal-500/5' : 'border-rose-500/30 bg-rose-500/5'
+            )}
+          >
+            {fit ? <CheckCircle2 className="h-5 w-5 text-teal-600" /> : <Box className="h-5 w-5 text-rose-500" />}
+            <div>
+              <p className="text-sm font-semibold text-foreground">{fit ? fit.name : 'Nothing fits'}</p>
+              <p className="text-xs text-muted-foreground">
+                {fit ? `${fit.size} · holds up to ${fit.maxWeight} kg` : `No package holds ${w} kg — add a larger one.`}
+              </p>
             </div>
           </div>
-        </AppDrawer>
+        </Panel>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          {types.map((p) => {
-            const Icon = p.icon;
-            return (
-              <Card key={p.id} className="border-border/40 bg-card rounded-lg hover:border-primary/30 transition-colors">
-                <CardContent className="p-5">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                      <div className={`h-10 w-10 rounded-md flex items-center justify-center ${p.bg} ${p.color}`}>
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <p className="font-bold text-sm text-foreground">{p.name}</p>
-                        {p.isDefault && (
-                          <Badge className="text-[10px] rounded-full px-2 border-transparent bg-[#14b8a6]/10 text-[#14b8a6] mt-0.5">Default</Badge>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex gap-1">
-                      <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md hover:bg-muted/60" onClick={() => handleOpenEdit(p)}>
-                        <Edit className="h-3.5 w-3.5" />
-                      </Button>
-                      {!p.isDefault && (
-                        <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md text-rose-500 hover:bg-rose-500/10" onClick={() => handleDelete(p.id)}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="bg-muted/30 rounded-md p-2.5">
-                      <div className="flex items-center gap-1 mb-0.5">
-                        <Ruler className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Size</span>
-                      </div>
-                      <p className="text-xs font-semibold text-foreground">{p.size}</p>
-                    </div>
-                    <div className="bg-muted/30 rounded-md p-2.5">
-                      <div className="flex items-center gap-1 mb-0.5">
-                        <Weight className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Max Wt</span>
-                      </div>
-                      <p className="text-xs font-semibold text-foreground">{p.weight}</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-
-        {/* Auto Rules */}
-        <Card className="border-border/40 bg-card rounded-lg">
-          <CardHeader>
-            <CardTitle className="text-sm font-bold">Auto-Assignment Rules</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/30">
-                  <tr>
-                    {['Weight Rule', 'Package Type', 'Preferred Courier'].map(h => (
-                      <th key={h} className="px-4 py-3 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/30">
-                  {packagingRules.map((r, i) => (
-                    <tr key={i} className="hover:bg-muted/10">
-                      <td className="px-4 py-3 text-sm font-semibold text-foreground">{r.rule}</td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">{r.pack}</td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">{r.courier}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
+        <Panel title="Auto-assignment rules" description="Package chosen for each kind of order" icon={Box} flush className="lg:col-span-7" delay={0.15}>
+          <DataTable columns={ruleColumns} data={packagingRules} pageSize={false} />
+        </Panel>
       </div>
-    </AdminLayout>
+
+      <FormSheet
+        open={open}
+        onOpenChange={setOpen}
+        title={editingType ? 'Edit package' : 'New package'}
+        description="A box or bag you ship in"
+        icon={Box}
+        formId="package-form"
+        submitLabel={editingType ? 'Save changes' : 'Add package'}
+      >
+        <form id="package-form" onSubmit={handleSubmit} className="space-y-5">
+          <Field label="Name" htmlFor="name">
+            <input id="name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Medium box" className={inputClass} />
+          </Field>
+          <Field label="Dimensions" htmlFor="size">
+            <input id="size" required value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} placeholder="e.g. 20×20×15 cm" className={inputClass} />
+          </Field>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Max weight (kg)" htmlFor="maxWeight">
+              <input id="maxWeight" type="number" required min="0" step="0.1" value={form.maxWeight} onChange={(e) => setForm({ ...form, maxWeight: e.target.value })} placeholder="2" className={inputClass} />
+            </Field>
+            <Field label="Label (optional)" htmlFor="weight" hint="Defaults to ≤N kg">
+              <input id="weight" value={form.weight} onChange={(e) => setForm({ ...form, weight: e.target.value })} placeholder="≤2 kg" className={inputClass} />
+            </Field>
+          </div>
+          <ToggleRow
+            label="Default package"
+            description="Used when no rule matches"
+            checked={form.isDefault}
+            onChange={(v) => setForm({ ...form, isDefault: v })}
+          />
+        </form>
+      </FormSheet>
+    </ShippingPage>
   );
 }

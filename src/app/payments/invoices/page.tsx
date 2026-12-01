@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { AdminLayout } from '@/components/layout/admin-layout';
+import { ActionButton, PageHeader, StatCard } from '@/components/ui/design-system';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -28,10 +29,8 @@ import {
   Search,
   RefreshCw,
   Copy,
-  TrendingUp,
   Receipt,
   DollarSign,
-  ShieldCheck,
   CheckCircle2,
   Clock,
   XCircle,
@@ -49,8 +48,7 @@ import {
   ChevronsRight,
   ArrowUpDown,
   X
-} from 'lucide-react';
-import { PageHeader } from '@/components/layout/page-header';
+} from '@/components/icons/fa-icons';
 import { API_BASE, authHeaders } from '@/lib/api';
 import { toast } from '@/components/ui/toast';
 import { SELLER_CONFIG, normalizeSellerName, normalizeWarehouseName } from '@/constants/seller';
@@ -84,7 +82,7 @@ const statusStyles: Record<string, { bg: string; text: string; border: string; i
   processing: { bg: 'bg-sky-500/10 dark:bg-sky-500/20', text: 'text-sky-600 dark:text-sky-400', border: 'border-sky-500/30', icon: RefreshCw },
   shipped: { bg: 'bg-indigo-500/10 dark:bg-indigo-500/20', text: 'text-indigo-600 dark:text-indigo-400', border: 'border-indigo-500/30', icon: Sparkles },
   cancelled: { bg: 'bg-rose-500/10 dark:bg-rose-500/20', text: 'text-rose-600 dark:text-rose-400', border: 'border-rose-500/30', icon: XCircle },
-  refunded: { bg: 'bg-purple-500/10 dark:bg-purple-500/20', text: 'text-purple-600 dark:text-purple-400', border: 'border-purple-500/30', icon: RefreshCw },
+  refunded: { bg: 'bg-teal-500/10 dark:bg-teal-500/20', text: 'text-teal-600 dark:text-teal-400', border: 'border-teal-500/30', icon: RefreshCw },
 };
 
 interface SellerInfo { sellerLegalName?: string; sellerGstNumber?: string; sellerAddress?: string; sellerCity?: string; sellerState?: string; sellerPincode?: string; sellerContactNumber?: string; sellerEmail?: string; sellerName?: string; }
@@ -826,7 +824,7 @@ export default function InvoicesPage() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 rounded-lg hover:bg-purple-500/10 text-purple-600 dark:text-purple-400 transition-all"
+                className="h-8 w-8 rounded-lg hover:bg-teal-500/10 text-teal-600 dark:text-teal-400 transition-all"
                 title="Copy Invoice Link"
                 onClick={() => handleCopyLink(inv)}
               >
@@ -864,99 +862,66 @@ export default function InvoicesPage() {
           titlePart1="Payment"
           titlePart2="Invoices"
           badgeText="Finance & GST Command Center"
-          subtitle="Generate, track, and download automated GST tax invoices powered by TanStack Table."
+          subtitle="Generate, track, and download automated GST tax invoices."
+          icon={<Receipt className="h-5 w-5" />}
           actions={
-            <div className="flex items-center gap-3">
-              <Button
-                onClick={fetchInvoices}
+            <>
+              <ActionButton
                 variant="outline"
-                className="rounded-lg gap-2 border-primary/20 hover:bg-primary/5 transition-all text-xs font-semibold"
+                onClick={fetchInvoices}
+                icon={<RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />}
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-primary' : ''}`} /> Sync Invoices
-              </Button>
-              <Button
+                Sync Invoices
+              </ActionButton>
+              <ActionButton
+                variant="primary"
                 onClick={() => {
                   if (invoices.length > 0) handlePrint(invoices[0]);
                 }}
-                className="rounded-lg gap-2 bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 text-white shadow-md shadow-teal-500/20 text-xs font-bold transition-all cursor-pointer"
+                disabled={invoices.length === 0}
+                icon={<Printer className="h-4 w-4" />}
               >
-                <Printer className="h-4 w-4" /> Export Latest Invoice
-              </Button>
-            </div>
+                Export Latest Invoice
+              </ActionButton>
+            </>
           }
         />
 
-        {/* Dynamic Metric Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="border-border/40 bg-gradient-to-br from-card to-muted/20 shadow-sm relative overflow-hidden rounded-xl">
-            <CardContent className="p-5">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Invoiced Volume</p>
-                  <h3 className="text-2xl font-black text-foreground mt-1">₹{stats.totalVolume.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
-                </div>
-                <div className="p-2.5 bg-primary/10 text-primary rounded-lg">
-                  <DollarSign className="h-5 w-5" />
-                </div>
-              </div>
-              <div className="mt-3 flex items-center gap-2 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                <TrendingUp className="h-3.5 w-3.5" />
-                <span>+12.8% vs last month</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/40 bg-gradient-to-br from-card to-muted/20 shadow-sm relative overflow-hidden rounded-xl">
-            <CardContent className="p-5">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total GST Collected</p>
-                  <h3 className="text-2xl font-black text-foreground mt-1">₹{stats.totalGst.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
-                </div>
-                <div className="p-2.5 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-lg">
-                  <Receipt className="h-5 w-5" />
-                </div>
-              </div>
-              <div className="mt-3 flex items-center gap-2 text-[11px] text-muted-foreground">
-                <span>CGST 9% + SGST 9% Output Tax</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/40 bg-gradient-to-br from-card to-muted/20 shadow-sm relative overflow-hidden rounded-xl">
-            <CardContent className="p-5">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Paid / Settled Invoices</p>
-                  <h3 className="text-2xl font-black text-foreground mt-1">{stats.paidCount} <span className="text-xs font-normal text-muted-foreground">/ {stats.count}</span></h3>
-                </div>
-                <div className="p-2.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg">
-                  <CheckCircle2 className="h-5 w-5" />
-                </div>
-              </div>
-              <div className="mt-3 w-full bg-muted rounded-full h-1.5 overflow-hidden">
-                <div className="bg-emerald-500 h-full rounded-full transition-all" style={{ width: `${stats.count > 0 ? (stats.paidCount / stats.count) * 100 : 0}%` }} />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/40 bg-gradient-to-br from-card to-muted/20 shadow-sm relative overflow-hidden rounded-xl">
-            <CardContent className="p-5">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Average Invoice Value</p>
-                  <h3 className="text-2xl font-black text-foreground mt-1">₹{stats.avgInvoice.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</h3>
-                </div>
-                <div className="p-2.5 bg-purple-500/10 text-purple-600 dark:text-purple-400 rounded-lg">
-                  <Sparkles className="h-5 w-5" />
-                </div>
-              </div>
-              <div className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-                <span>100% Compliant GST Statements</span>
-              </div>
-            </CardContent>
-          </Card>
+        {/* Standardized Metric Cards */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            featured
+            tone="teal"
+            label="Total Invoiced Volume"
+            value={`₹${stats.totalVolume.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
+            subtitle="+12.8% vs last month"
+            icon={<DollarSign className="h-5 w-5" />}
+            loading={loading}
+          />
+          <StatCard
+            tone="sky"
+            label="Total GST Collected"
+            value={`₹${stats.totalGst.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
+            subtitle="CGST 9% + SGST 9% Output Tax"
+            icon={<Receipt className="h-5 w-5" />}
+            loading={loading}
+          />
+          <StatCard
+            tone="emerald"
+            label="Paid / Settled Invoices"
+            value={`${stats.paidCount} / ${stats.count}`}
+            subtitle={`${stats.count > 0 ? Math.round((stats.paidCount / stats.count) * 100) : 0}% settlement rate`}
+            icon={<CheckCircle2 className="h-5 w-5" />}
+            loading={loading}
+          />
+          <StatCard
+            tone="amber"
+            label="Average Invoice Value"
+            value={`₹${stats.avgInvoice.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
+            subtitle="100% Compliant GST Statements"
+            icon={<Sparkles className="h-5 w-5" />}
+            loading={loading}
+          />
         </div>
 
         {/* Toolbar & Search */}

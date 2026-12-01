@@ -4,6 +4,7 @@ import { API_BASE } from '@/lib/api';
 import { useState, useEffect } from 'react';
 import { SELLER_CONFIG, normalizeSellerName } from '@/constants/seller';
 import { AdminLayout } from '@/components/layout/admin-layout';
+import { PageHeader, ActionButton } from '@/components/ui/design-system';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +25,7 @@ import {
   ExternalLink,
   Loader2,
   Copy
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
 
 const statusConfig = {
   pending: { label: 'Pending', icon: Clock, color: 'bg-amber-500/10 text-amber-600' },
@@ -246,23 +247,28 @@ export default function OrderDetailsPage({ params }: { params: any }) {
       {!loadingOrder && !orderError && orderDetails && (
       <div className="space-y-6 pb-12">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => window.history.back()}>
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <div>
-              <h1 className="text-3xl font-bold text-foreground">Order Details</h1>
-              <p className="text-muted-foreground mt-1">{orderDetails.id}</p>
+        <PageHeader
+          titlePart1="Order"
+          titlePart2="Details"
+          badgeText="Order Fulfillment"
+          subtitle={`Order Reference: ${orderDetails.id}`}
+          actions={
+            <div className="flex flex-wrap items-center gap-2.5">
+              <ActionButton
+                variant="outline"
+                size="sm"
+                icon={<ArrowLeft className="h-3.5 w-3.5" />}
+                onClick={() => window.history.back()}
+              >
+                Back
+              </ActionButton>
+              <Badge className={statusInfo.color}>
+                <statusInfo.icon className="h-3.5 w-3.5 mr-1" />
+                {statusInfo.label}
+              </Badge>
             </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Badge className={statusInfo.color}>
-              <statusInfo.icon className="h-4 w-4 mr-1" />
-              {statusInfo.label}
-            </Badge>
-          </div>
-        </div>
+          }
+        />
 
         {/* Main Content */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

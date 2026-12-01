@@ -1,12 +1,11 @@
 'use client';
 
 import { API_BASE, getImageUrl } from '@/lib/api';
-import { Search, Bell, User, Settings, LogOut, Menu, Sun, Moon, Globe, DollarSign, MapPin, ChevronDown, MoreHorizontal } from 'lucide-react';
+import { Search, Bell, User, Settings, LogOut, Menu, Globe, DollarSign, MapPin, ChevronDown, MoreHorizontal } from '@/components/icons/fa-icons';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/components/ui/toast';
 import { useCurrency, getCurrencyForCountry, getLanguageForCountry } from '@/context/currency-context';
-import { useTheme } from 'next-themes';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,8 +46,6 @@ export function Header({ onMenuClick, showMobileMenu = false }: HeaderProps) {
   const router = useRouter();
   const { currencyCode, currencySymbol, setCurrencyCode } = useCurrency();
   const [user, setUser] = useState<{ firstName: string; lastName: string; email: string; avatarUrl?: string } | null>(null);
-  const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
 
   // Region / localization state
   const [currentCountry, setCurrentCountry] = useState('IN');
@@ -57,10 +54,6 @@ export function Header({ onMenuClick, showMobileMenu = false }: HeaderProps) {
   const [currenciesList, setCurrenciesList] = useState<any[]>([]);
   const [languagesList, setLanguagesList] = useState<any[]>([]);
   const [isUpdatingRegion, setIsUpdatingRegion] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -413,24 +406,9 @@ export function Header({ onMenuClick, showMobileMenu = false }: HeaderProps) {
         </DropdownMenu>
         </div>
 
-        {/* Theme Toggle — tablet+ */}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          className="hidden md:flex h-11 w-11 min-h-11 min-w-11 text-muted-foreground hover:text-foreground hover:bg-muted/60"
-          aria-label="Toggle theme"
-        >
-          {mounted && theme === 'dark' ? (
-            <Sun className="h-5 w-5 text-amber-500 fill-amber-400" />
-          ) : (
-            <Moon className="h-5 w-5" />
-          )}
-        </Button>
-
-        {/* Mobile overflow: search, region, theme */}
+        {/* Mobile overflow: search, region */}
         <DropdownMenu>
-          <DropdownMenuTrigger render={
+          <DropdownMenuTrigger nativeButton render={
             <Button
               variant="ghost"
               size="icon"
@@ -520,18 +498,6 @@ export function Header({ onMenuClick, showMobileMenu = false }: HeaderProps) {
                 )}
               </select>
             </div>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              className="p-3 min-h-11 rounded-md hover:bg-muted/50 cursor-pointer text-sm font-medium"
-            >
-              {mounted && theme === 'dark' ? (
-                <Sun className="mr-2.5 h-4 w-4 text-amber-500" />
-              ) : (
-                <Moon className="mr-2.5 h-4 w-4" />
-              )}
-              Toggle theme
-            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 

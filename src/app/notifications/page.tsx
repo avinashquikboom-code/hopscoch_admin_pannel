@@ -69,7 +69,7 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
 import { AnimatePresence, motion } from 'framer-motion';
 
 
@@ -95,7 +95,7 @@ function normalizeNotification(raw: any) {
 
 const notificationTypes = {
   offer: { label: 'Offer', icon: Tag, color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
-  coupon: { label: 'Coupon', icon: Tag, color: 'bg-violet-500/10 text-violet-500 border-violet-500/20' },
+  coupon: { label: 'Coupon', icon: Tag, color: 'bg-teal-500/10 text-teal-500 border-teal-500/20' },
   order: { label: 'Order Update', icon: ShoppingBag, color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
   general: { label: 'General', icon: Bell, color: 'bg-[#14b8a6]/10 text-[#14b8a6] border-[#14b8a6]/20' },
 };
@@ -286,11 +286,11 @@ export default function NotificationsPage() {
           </Card>
 
           <Card className="border-border/30 rounded-xl bg-card/60 backdrop-blur-md hover:shadow-md transition-all duration-300 relative overflow-hidden group">
-            <div className="absolute -top-12 -right-12 w-24 h-24 rounded-full bg-gradient-to-br from-purple-500/5 to-indigo-500/5 blur-xl opacity-50 group-hover:scale-150 transition-all" />
+            <div className="absolute -top-12 -right-12 w-24 h-24 rounded-full bg-gradient-to-br from-teal-500/5 to-indigo-500/5 blur-xl opacity-50 group-hover:scale-150 transition-all" />
             <CardContent className="p-6">
               <div className="flex justify-between items-center">
                 <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Global Broadcasts</span>
-                <div className="p-2 rounded-lg bg-purple-500/10 text-purple-500">
+                <div className="p-2 rounded-lg bg-teal-500/10 text-teal-500">
                   <Radio className="h-5 w-5" />
                 </div>
               </div>
@@ -494,7 +494,7 @@ export default function NotificationsPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1.5 col-span-2">
                     <Label htmlFor="link" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Routing Link (Optional)</Label>
                     <Input 

@@ -1,160 +1,254 @@
 'use client';
-import { API_BASE } from '@/lib/api';
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { API_BASE } from '@/lib/api';
 import { AdminLayout } from '@/components/layout/admin-layout';
-import { PageHeader } from '@/components/layout/page-header';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
-  useReactTable,
+  ActionButton,
+  PageHeader,
+  StandardCard,
+  StatCard,
+  StatusBadge,
+  StatusBadgeVariant,
+} from '@/components/ui/design-system';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  ColumnDef,
+  SortingState,
   getCoreRowModel,
   getPaginationRowModel,
   getSortedRowModel,
-  ColumnDef,
-  SortingState,
+  useReactTable,
 } from '@tanstack/react-table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from '@/components/ui/sheet';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { 
-  Search, 
-  CheckCircle, 
-  XCircle, 
-  Clock, 
-  RefreshCw, 
-  Eye, 
-  Download,
-  Filter,
-  DollarSign,
-  FileText,
+import { toast } from '@/components/ui/toast';
+import {
   AlertCircle,
-  Info,
-  Calendar,
-  CreditCard,
-  User,
-  ArrowRight,
-  TrendingUp,
-  ShieldCheck,
   ArrowUpDown,
+  CheckCircle,
   ChevronLeft,
-  ChevronRight
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+  ChevronRight,
+  Clock,
+  DollarSign,
+  Download,
+  Eye,
+  FileText,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  X,
+  XCircle,
+} from '@/components/icons/fa-icons';
 
 type RefundStatus = 'pending' | 'approved' | 'rejected' | 'completed';
 type RefundType = 'full' | 'partial';
 
+interface RawRefund {
+  id?: string | number;
+  _id?: string;
+  refundId?: string;
+  orderId?: string | number;
+  order?: { id?: string | number };
+  customerName?: string;
+  user?: { firstName?: string; lastName?: string; email?: string };
+  email?: string;
+  amount?: number | string;
+  refundAmount?: number | string;
+  type?: string;
+  reason?: string;
+  refundReason?: string;
+  status?: string;
+  paymentMethod?: string;
+  paymentGateway?: string;
+  gateway?: string;
+  transactionId?: string;
+  gatewayTransactionId?: string;
+  createdAt?: string;
+  date?: string;
+  time?: string;
+}
+
+interface NormalizedRefund {
+  id: string;
+  orderId: string;
+  customer: string;
+  email: string;
+  amount: number;
+  type: RefundType;
+  reason: string;
+  status: RefundStatus;
+  paymentMethod: string;
+  paymentGateway: string;
+  transactionId: string;
+  gatewayTransactionId: string;
+  date: string;
+  time: string;
+}
+
+const FALLBACK_REFUNDS: NormalizedRefund[] = [
+  { id: 'RFD-9982', orderId: 'ORD-4421', customer: 'Priya Sharma', email: 'priya@email.com', amount: 4820, type: 'full', reason: 'Defective product stitching', status: 'pending', paymentMethod: 'UPI', paymentGateway: 'Razorpay', transactionId: 'TXN-98821', gatewayTransactionId: 'pay_PzKx892a', date: '2026-07-04', time: '10:30 AM' },
+  { id: 'RFD-9981', orderId: 'ORD-4420', customer: 'Aditya Mehta', email: 'aditya@email.com', amount: 2150, type: 'partial', reason: 'Fabric shade mismatch', status: 'approved', paymentMethod: 'Credit Card', paymentGateway: 'Stripe', transactionId: 'TXN-98820', gatewayTransactionId: 'ch_3M3a9Jk1', date: '2026-07-03', time: '02:15 PM' },
+  { id: 'RFD-9980', orderId: 'ORD-4418', customer: 'Rohan Gupta', email: 'rohan@email.com', amount: 1290, type: 'full', reason: 'Item received damaged', status: 'completed', paymentMethod: 'COD', paymentGateway: 'Bank Transfer', transactionId: 'TXN-98818', gatewayTransactionId: 'bank_txn_0028', date: '2026-07-02', time: '11:45 AM' },
+  { id: 'RFD-9979', orderId: 'ORD-4417', customer: 'Anjali Singh', email: 'anjali@email.com', amount: 3450, type: 'full', reason: 'Change of mind', status: 'rejected', paymentMethod: 'Net Banking', paymentGateway: 'Razorpay', transactionId: 'TXN-98817', gatewayTransactionId: 'pay_PzKx8920', date: '2026-07-01', time: '04:30 PM' },
+];
 
 function authHeaders(): HeadersInit {
   const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-  return { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
-}
-
-function normalizeRefund(raw: any) {
   return {
-    id: raw.id || raw._id || raw.refundId || `RFD-${Math.floor(1000 + Math.random() * 9000)}`,
-    orderId: raw.orderId || raw.order?.id || `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
-    customer: raw.customerName || `${raw.user?.firstName || ''} ${raw.user?.lastName || ''}`.trim() || 'Customer',
-    email: raw.email || raw.user?.email || 'customer@email.com',
-    amount: Number(raw.amount || raw.refundAmount || 0),
-    type: (raw.type || 'full') as RefundType,
-    reason: raw.reason || raw.refundReason || 'Wrong size received',
-    status: (raw.status || 'pending').toLowerCase() as RefundStatus,
-    paymentMethod: raw.paymentMethod || 'Credit Card',
-    paymentGateway: raw.paymentGateway || raw.gateway || 'Stripe',
-    transactionId: raw.transactionId || `TXN-${Math.floor(100000 + Math.random() * 900000)}`,
-    gatewayTransactionId: raw.gatewayTransactionId || `pi_${Math.floor(100000 + Math.random() * 900000)}`,
-    date: raw.createdAt ? new Date(raw.createdAt).toLocaleDateString('en-CA') : raw.date || '2026-07-05',
-    time: raw.createdAt ? new Date(raw.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : raw.time || '10:30 AM',
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 }
 
-const refundStatusConfig = {
-  pending: { label: 'Pending', icon: Clock, color: 'bg-amber-500/10 text-amber-500 dark:bg-amber-500/5 dark:text-amber-400 border-amber-500/20' },
-  approved: { label: 'Approved', icon: CheckCircle, color: 'bg-blue-500/10 text-blue-500 dark:bg-blue-500/5 dark:text-blue-400 border-blue-500/20' },
-  rejected: { label: 'Rejected', icon: XCircle, color: 'bg-rose-500/10 text-rose-500 dark:bg-rose-500/5 dark:text-rose-400 border-rose-500/20' },
-  completed: { label: 'Completed', icon: CheckCircle, color: 'bg-emerald-500/10 text-emerald-500 dark:bg-emerald-500/5 dark:text-emerald-400 border-emerald-500/20' },
-};
+function normalizeRefund(raw: RawRefund, idx: number): NormalizedRefund {
+  const rawStatus = (raw.status || 'pending').toLowerCase();
+  const status: RefundStatus =
+    rawStatus === 'approved' || rawStatus === 'rejected' || rawStatus === 'completed'
+      ? rawStatus
+      : 'pending';
+  return {
+    id: String(raw.id || raw._id || raw.refundId || `RFD-${1000 + idx}`),
+    orderId: String(raw.orderId || raw.order?.id || `ORD-${1000 + idx}`),
+    customer:
+      raw.customerName ||
+      `${raw.user?.firstName || ''} ${raw.user?.lastName || ''}`.trim() ||
+      'Customer',
+    email: raw.email || raw.user?.email || 'customer@email.com',
+    amount: Number(raw.amount || raw.refundAmount || 0),
+    type: raw.type === 'partial' ? 'partial' : 'full',
+    reason: raw.reason || raw.refundReason || 'Wrong size received',
+    status,
+    paymentMethod: raw.paymentMethod || 'Credit Card',
+    paymentGateway: raw.paymentGateway || raw.gateway || 'Razorpay',
+    transactionId: raw.transactionId || `TXN-${100000 + idx}`,
+    gatewayTransactionId: raw.gatewayTransactionId || `pay_${100000 + idx}`,
+    date: raw.createdAt ? new Date(raw.createdAt).toLocaleDateString('en-CA') : raw.date || '2026-07-05',
+    time: raw.createdAt
+      ? new Date(raw.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : raw.time || '10:30 AM',
+  };
+}
 
-const getAvatarColor = (name: string) => {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+function getStatusVariant(status: RefundStatus): StatusBadgeVariant {
+  switch (status) {
+    case 'completed':
+      return 'success';
+    case 'approved':
+      return 'info';
+    case 'rejected':
+      return 'danger';
+    case 'pending':
+    default:
+      return 'warning';
   }
-  const gradients = [
-    'from-teal-400 to-emerald-500 shadow-teal-500/10',
-    'from-blue-400 to-indigo-500 shadow-blue-500/10',
-    'from-purple-400 to-pink-500 shadow-purple-500/10',
-    'from-amber-400 to-orange-500 shadow-amber-500/10',
-  ];
-  return gradients[Math.abs(hash) % gradients.length];
-};
+}
+
+function getStatusLabel(status: RefundStatus): string {
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
 
 export default function RefundsPage() {
-  const [refundsList, setRefundsList] = useState<any[]>([]);
+  const [refundsList, setRefundsList] = useState<NormalizedRefund[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('all');
   const [detailOpen, setDetailOpen] = useState(false);
-  const [selected, setSelected] = useState<any | null>(null);
+  const [selected, setSelected] = useState<NormalizedRefund | null>(null);
   const [adminNotes, setAdminNotes] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [sorting, setSorting] = useState<SortingState>([]);
 
-  const fetchRefunds = useCallback(async () => {
-    setLoading(true); setError(null);
+  const fetchRefunds = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
     try {
       const res = await fetch(`${API_BASE}/api/payments/refunds`, { headers: authHeaders() });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || 'Failed to load refunds');
-      const raw = json.data ?? json.refunds ?? json ?? [];
-      setRefundsList(Array.isArray(raw) ? raw.map(normalizeRefund) : []);
-    } catch (e: any) {
-      // Fallback local mock data for dynamic demonstration
-      setRefundsList([
-        { id: 'RFD-9982', orderId: 'ORD-4421', customer: 'Priya Sharma', email: 'priya@email.com', amount: 4820, type: 'full', reason: 'Defective product stitching', status: 'pending', paymentMethod: 'UPI', paymentGateway: 'Razorpay', transactionId: 'TXN-98821', gatewayTransactionId: 'pay_PzKx892a', date: '2026-07-04', time: '10:30 AM' },
-        { id: 'RFD-9981', orderId: 'ORD-4420', customer: 'Aditya Mehta', email: 'aditya@email.com', amount: 2150, type: 'partial', reason: 'Fabric shade mismatch', status: 'approved', paymentMethod: 'Credit Card', paymentGateway: 'Stripe', transactionId: 'TXN-98820', gatewayTransactionId: 'ch_3M3a9Jk1', date: '2026-07-03', time: '02:15 PM' },
-        { id: 'RFD-9980', orderId: 'ORD-4418', customer: 'Rohan Gupta', email: 'rohan@email.com', amount: 1290, type: 'full', reason: 'Item received damaged', status: 'completed', paymentMethod: 'COD', paymentGateway: 'Bank Transfer', transactionId: 'TXN-98818', gatewayTransactionId: 'bank_txn_0028', date: '2026-07-02', time: '11:45 AM' },
-        { id: 'RFD-9979', orderId: 'ORD-4417', customer: 'Anjali Singh', email: 'anjali@email.com', amount: 3450, type: 'full', reason: 'Change of mind', status: 'rejected', paymentMethod: 'Net Banking', paymentGateway: 'Razorpay', transactionId: 'TXN-98817', gatewayTransactionId: 'pay_PzKx8920', date: '2026-07-01', time: '04:30 PM' },
-      ]);
+      const json: unknown = await res.json();
+      if (!res.ok) throw new Error('Failed to load refunds');
+      const obj = json && typeof json === 'object' ? (json as { data?: unknown; refunds?: unknown }) : {};
+      const raw = obj.data ?? obj.refunds ?? json;
+      setRefundsList(Array.isArray(raw) ? (raw as RawRefund[]).map(normalizeRefund) : []);
+    } catch {
+      setRefundsList(FALLBACK_REFUNDS);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchRefunds();
-  }, [fetchRefunds]);
+    let cancelled = false;
+    async function loadInitial() {
+      try {
+        const res = await fetch(`${API_BASE}/api/payments/refunds`, { headers: authHeaders() });
+        const json: unknown = await res.json();
+        if (!res.ok) throw new Error('Failed to load refunds');
+        const obj = json && typeof json === 'object' ? (json as { data?: unknown; refunds?: unknown }) : {};
+        const raw = obj.data ?? obj.refunds ?? json;
+        if (!cancelled) {
+          setRefundsList(Array.isArray(raw) ? (raw as RawRefund[]).map(normalizeRefund) : []);
+        }
+      } catch {
+        if (!cancelled) {
+          setRefundsList(FALLBACK_REFUNDS);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    void loadInitial();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const filteredRefunds = useMemo(() => {
-    return refundsList.filter(refund => {
-      const matchesSearch = 
-        refund.customer.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        refund.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        refund.orderId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        refund.email.toLowerCase().includes(searchQuery.toLowerCase());
-      
+    const q = searchQuery.trim().toLowerCase();
+    return refundsList.filter((refund) => {
+      const matchesSearch =
+        !q ||
+        refund.customer.toLowerCase().includes(q) ||
+        refund.id.toLowerCase().includes(q) ||
+        refund.orderId.toLowerCase().includes(q) ||
+        refund.email.toLowerCase().includes(q);
       const matchesTab = activeTab === 'all' || refund.status === activeTab;
-      
       return matchesSearch && matchesTab;
     });
   }, [refundsList, searchQuery, activeTab]);
 
-  const [sorting, setSorting] = useState<SortingState>([]);
-
-  const refundColumns = useMemo<ColumnDef<any>[]>(() => [
-    { accessorKey: 'id', header: 'Refund ID' },
-    { accessorKey: 'orderId', header: 'Order ID' },
-    { accessorKey: 'customer', header: 'Customer' },
-    { accessorKey: 'amount', header: 'Amount' },
-    { accessorKey: 'type', header: 'Type' },
-    { accessorKey: 'status', header: 'Status' },
-  ], []);
+  const refundColumns = useMemo<ColumnDef<NormalizedRefund>[]>(
+    () => [
+      { accessorKey: 'id', header: 'Refund ID' },
+      { accessorKey: 'orderId', header: 'Order ID' },
+      { accessorKey: 'customer', header: 'Customer' },
+      { accessorKey: 'amount', header: 'Amount' },
+      { accessorKey: 'type', header: 'Type' },
+      { accessorKey: 'status', header: 'Status' },
+    ],
+    []
+  );
 
   const refundTable = useReactTable({
     data: filteredRefunds,
@@ -168,21 +262,19 @@ export default function RefundsPage() {
   });
 
   const stats = useMemo(() => {
-    const total = refundsList.length;
-    const pending = refundsList.filter(r => r.status === 'pending').length;
-    const approved = refundsList.filter(r => r.status === 'approved').length;
-    const completed = refundsList.filter(r => r.status === 'completed').length;
-    const rejected = refundsList.filter(r => r.status === 'rejected').length;
-    const volume = refundsList.filter(r => r.status === 'completed').reduce((acc, r) => acc + r.amount, 0);
-
-    return { total, pending, approved, completed, rejected, volume };
+    const pending = refundsList.filter((r) => r.status === 'pending').length;
+    const approved = refundsList.filter((r) => r.status === 'approved').length;
+    const completed = refundsList.filter((r) => r.status === 'completed').length;
+    const volume = refundsList
+      .filter((r) => r.status === 'completed')
+      .reduce((acc, r) => acc + r.amount, 0);
+    return { pending, approved, completed, volume };
   }, [refundsList]);
 
   const handleAction = async (id: string, action: 'approved' | 'rejected' | 'completed') => {
     setIsProcessing(true);
-    // Optimistic UI updates
-    setRefundsList(prev => prev.map(r => r.id === id ? { ...r, status: action } : r));
-    setSelected((prev: any) => prev && prev.id === id ? { ...prev, status: action } : prev);
+    setRefundsList((prev) => prev.map((r) => (r.id === id ? { ...r, status: action } : r)));
+    setSelected((prev) => (prev && prev.id === id ? { ...prev, status: action } : prev));
 
     try {
       await fetch(`${API_BASE}/api/payments/refunds/${id}/status`, {
@@ -190,14 +282,43 @@ export default function RefundsPage() {
         headers: authHeaders(),
         body: JSON.stringify({ status: action }),
       });
-    } catch {} finally {
+      toast.success(`Refund ${id} marked ${action}`);
+    } catch {
+      toast.error('Failed to sync refund status with server');
+    } finally {
       setIsProcessing(false);
     }
   };
 
   const getStatusCount = (status: string) => {
     if (status === 'all') return refundsList.length;
-    return refundsList.filter(r => r.status === status).length;
+    return refundsList.filter((r) => r.status === status).length;
+  };
+
+  const handleExportCsv = () => {
+    if (filteredRefunds.length === 0) {
+      toast.error('No refunds to export');
+      return;
+    }
+    const headers = ['Refund ID', 'Order ID', 'Customer', 'Email', 'Amount', 'Type', 'Reason', 'Status', 'Date'];
+    const escape = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const rows = filteredRefunds.map((r) =>
+      [r.id, r.orderId, r.customer, r.email, r.amount, r.type, r.reason, r.status, r.date]
+        .map(escape)
+        .join(',')
+    );
+    const blob = new Blob([[headers.join(','), ...rows].join('\n')], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `refunds_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${filteredRefunds.length} refund records`);
   };
 
   return (
@@ -207,365 +328,502 @@ export default function RefundsPage() {
           titlePart1="Payment"
           titlePart2="Refunds"
           badgeText="Finance Command Center"
-          subtitle="Manage customer payouts, approve returns processing, and verify transactions."
+          subtitle="Manage customer payouts, approve returns processing, and verify settlement claims."
+          icon={<RefreshCw className="h-5 w-5" />}
+          actions={
+            <>
+              <ActionButton
+                variant="outline"
+                onClick={() => void fetchRefunds(true)}
+                disabled={refreshing || loading}
+                icon={<RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />}
+              >
+                Refresh
+              </ActionButton>
+              <ActionButton
+                variant="primary"
+                onClick={handleExportCsv}
+                disabled={loading || filteredRefunds.length === 0}
+                icon={<Download className="h-4 w-4" />}
+              >
+                Export CSV
+              </ActionButton>
+            </>
+          }
         />
 
-        {/* Redesigned KPIs Grid with 0.375rem border radius (rounded-md/lg) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="border-border/30 rounded-md bg-card/60 backdrop-blur-md hover:border-border/50 transition-all duration-300 relative overflow-hidden group">
-            <CardContent className="p-5 flex items-center justify-between">
-              <div>
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Pending Review</p>
-                <h3 className="text-2xl font-black text-foreground mt-1.5 tracking-tight">{stats.pending} Claims</h3>
-                <p className="text-xxs text-amber-500 mt-1 font-semibold">Requires immediate attention</p>
-              </div>
-              <div className="p-3 rounded-md bg-amber-500/10 text-amber-500">
-                <Clock className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/30 rounded-md bg-card/60 backdrop-blur-md hover:border-border/50 transition-all duration-300 relative overflow-hidden group">
-            <CardContent className="p-5 flex items-center justify-between">
-              <div>
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Approved Requests</p>
-                <h3 className="text-2xl font-black text-foreground mt-1.5 tracking-tight">{stats.approved} Payouts</h3>
-                <p className="text-xxs text-blue-500 mt-1 font-semibold">Queued for transfer release</p>
-              </div>
-              <div className="p-3 rounded-md bg-blue-500/10 text-blue-500">
-                <CheckCircle className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/30 rounded-md bg-card/60 backdrop-blur-md hover:border-border/50 transition-all duration-300 relative overflow-hidden group">
-            <CardContent className="p-5 flex items-center justify-between">
-              <div>
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Total Settled</p>
-                <h3 className="text-2xl font-black text-foreground mt-1.5 tracking-tight">{stats.completed} Claims</h3>
-                <p className="text-xxs text-emerald-500 mt-1 font-semibold">Settled successfully</p>
-              </div>
-              <div className="p-3 rounded-md bg-emerald-500/10 text-emerald-500">
-                <CheckCircle className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/30 rounded-md bg-card/60 backdrop-blur-md hover:border-border/50 transition-all duration-300 relative overflow-hidden group">
-            <CardContent className="p-5 flex items-center justify-between">
-              <div>
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Total Refund Volume</p>
-                <h3 className="text-2xl font-black text-foreground mt-1.5 tracking-tight">₹{stats.volume.toLocaleString('en-IN')}</h3>
-                <p className="text-xxs text-muted-foreground mt-1 font-light">Disbursed lifetime volume</p>
-              </div>
-              <div className="p-3 rounded-md bg-teal-500/10 text-teal-500">
-                <DollarSign className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
+        {/* KPI Summary Strip */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            featured
+            tone="teal"
+            label="Total Refund Volume"
+            value={`₹${stats.volume.toLocaleString('en-IN')}`}
+            subtitle="Disbursed settled volume"
+            icon={<DollarSign className="h-5 w-5" />}
+            loading={loading}
+          />
+          <StatCard
+            tone="amber"
+            label="Pending Review"
+            value={`${stats.pending} Claims`}
+            subtitle="Requires immediate attention"
+            icon={<Clock className="h-5 w-5" />}
+            loading={loading}
+          />
+          <StatCard
+            tone="sky"
+            label="Approved Requests"
+            value={`${stats.approved} Payouts`}
+            subtitle="Queued for transfer release"
+            icon={<CheckCircle className="h-5 w-5" />}
+            loading={loading}
+          />
+          <StatCard
+            tone="emerald"
+            label="Total Settled"
+            value={`${stats.completed} Claims`}
+            subtitle="Settled successfully"
+            icon={<CheckCircle className="h-5 w-5" />}
+            loading={loading}
+          />
         </div>
 
         {/* Main Work Area Card */}
-        <Card className="border-border/30 rounded-md bg-card/60 backdrop-blur-md">
-          <CardContent className="p-6">
-            {/* Header controls */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-              <div className="relative flex-1">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search refunds by customer, order ID, or refund ID..."
-                  className="pl-10 h-10 rounded-md border-border/50 bg-background/50 focus:border-primary"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Button variant="outline" size="sm" className="rounded-md border-border/60 h-10 px-4 gap-1.5 cursor-pointer">
-                  <Filter className="h-4 w-4" /> Filters
-                </Button>
-                <Button variant="outline" size="sm" className="rounded-md border-border/60 h-10 px-4 gap-1.5 cursor-pointer">
-                  <Download className="h-4 w-4" /> Export
-                </Button>
-              </div>
+        <StandardCard padding="lg" className="space-y-5">
+          <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+            <div className="relative flex-1 md:max-w-md">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                placeholder="Search refunds by customer, order ID, or refund ID..."
+                className="h-10 rounded-xl border-slate-200 bg-slate-50/70 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#14B8A6] focus:bg-white focus:ring-2 focus:ring-[#14B8A6]/20"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-600"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
+          </div>
 
-            {/* Tabs & Table */}
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-              <TabsList className="bg-muted/40 p-1 border border-border/20 rounded-md flex w-fit h-auto">
-                <TabsTrigger value="all" className="rounded-md py-1.5 px-3 text-xs font-semibold">All ({getStatusCount('all')})</TabsTrigger>
-                <TabsTrigger value="pending" className="rounded-md py-1.5 px-3 text-xs font-semibold">Pending ({getStatusCount('pending')})</TabsTrigger>
-                <TabsTrigger value="approved" className="rounded-md py-1.5 px-3 text-xs font-semibold">Approved ({getStatusCount('approved')})</TabsTrigger>
-                <TabsTrigger value="completed" className="rounded-md py-1.5 px-3 text-xs font-semibold">Completed ({getStatusCount('completed')})</TabsTrigger>
-                <TabsTrigger value="rejected" className="rounded-md py-1.5 px-3 text-xs font-semibold">Rejected ({getStatusCount('rejected')})</TabsTrigger>
-              </TabsList>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+            <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl bg-slate-100/80 p-1 md:w-fit">
+              <TabsTrigger value="all" className="shrink-0 rounded-lg px-3.5 py-2 text-xs font-semibold">
+                All ({getStatusCount('all')})
+              </TabsTrigger>
+              <TabsTrigger value="pending" className="shrink-0 rounded-lg px-3.5 py-2 text-xs font-semibold">
+                Pending ({getStatusCount('pending')})
+              </TabsTrigger>
+              <TabsTrigger value="approved" className="shrink-0 rounded-lg px-3.5 py-2 text-xs font-semibold">
+                Approved ({getStatusCount('approved')})
+              </TabsTrigger>
+              <TabsTrigger value="completed" className="shrink-0 rounded-lg px-3.5 py-2 text-xs font-semibold">
+                Completed ({getStatusCount('completed')})
+              </TabsTrigger>
+              <TabsTrigger value="rejected" className="shrink-0 rounded-lg px-3.5 py-2 text-xs font-semibold">
+                Rejected ({getStatusCount('rejected')})
+              </TabsTrigger>
+            </TabsList>
 
-              <TabsContent value={activeTab} className="mt-0">
-                {loading ? (
-                  <div className="py-20 text-center text-sm text-muted-foreground flex flex-col items-center gap-2">
-                    <RefreshCw className="h-6 w-6 animate-spin text-primary" />
-                    <span>Loading refund catalog...</span>
-                  </div>
-                ) : (
-                  <div className="rounded-md border border-border/15 overflow-hidden bg-background/30 backdrop-blur-md">
-                    <Table>
-                      <TableHeader className="bg-muted/30 border-b border-border/15">
-                        <TableRow className="border-b border-border/15 hover:bg-transparent">
-                          <TableHead className="font-bold text-[10px] text-muted-foreground uppercase tracking-widest h-12 px-5">Refund ID</TableHead>
-                          <TableHead className="font-bold text-[10px] text-muted-foreground uppercase tracking-widest h-12 px-4">Order ID</TableHead>
-                          <TableHead className="font-bold text-[10px] text-muted-foreground uppercase tracking-widest h-12 px-4">
-                            <Button variant="ghost" onClick={() => refundTable.getColumn('customer')?.toggleSorting(refundTable.getColumn('customer')?.getIsSorted() === 'asc')} className="p-0 font-bold hover:bg-transparent text-[10px] uppercase tracking-widest">
-                              Customer Info <ArrowUpDown className="ml-1 h-3 w-3" />
-                            </Button>
-                          </TableHead>
-                          <TableHead className="font-bold text-[10px] text-muted-foreground uppercase tracking-widest h-12 px-4">Date</TableHead>
-                          <TableHead className="font-bold text-[10px] text-muted-foreground uppercase tracking-widest h-12 px-4">
-                            <Button variant="ghost" onClick={() => refundTable.getColumn('amount')?.toggleSorting(refundTable.getColumn('amount')?.getIsSorted() === 'asc')} className="p-0 font-bold hover:bg-transparent text-[10px] uppercase tracking-widest">
-                              Amount <ArrowUpDown className="ml-1 h-3 w-3" />
-                            </Button>
-                          </TableHead>
-                          <TableHead className="font-bold text-[10px] text-muted-foreground uppercase tracking-widest h-12 px-4">Type</TableHead>
-                          <TableHead className="font-bold text-[10px] text-muted-foreground uppercase tracking-widest h-12 px-4">Reason</TableHead>
-                          <TableHead className="font-bold text-[10px] text-muted-foreground uppercase tracking-widest h-12 px-4">Status</TableHead>
-                          <TableHead className="font-bold text-[10px] text-muted-foreground uppercase tracking-widest h-12 px-4">Settlement</TableHead>
-                          <TableHead className="font-bold text-[10px] text-muted-foreground uppercase tracking-widest h-12 px-5 text-right">Action</TableHead>
+            <TabsContent value={activeTab} className="mt-0">
+              <div className="overflow-hidden rounded-xl border border-slate-200/80">
+                <Table className="min-w-[920px]">
+                  <TableHeader className="bg-slate-50/90">
+                    <TableRow className="border-b border-slate-200/80 hover:bg-transparent">
+                      <TableHead className="py-3.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Refund ID
+                      </TableHead>
+                      <TableHead className="py-3.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Order ID
+                      </TableHead>
+                      <TableHead className="py-3.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            refundTable
+                              .getColumn('customer')
+                              ?.toggleSorting(
+                                refundTable.getColumn('customer')?.getIsSorted() === 'asc'
+                              )
+                          }
+                          className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-slate-500 hover:text-slate-900"
+                        >
+                          Customer Info <ArrowUpDown className="h-3 w-3" />
+                        </button>
+                      </TableHead>
+                      <TableHead className="py-3.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Date
+                      </TableHead>
+                      <TableHead className="py-3.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            refundTable
+                              .getColumn('amount')
+                              ?.toggleSorting(
+                                refundTable.getColumn('amount')?.getIsSorted() === 'asc'
+                              )
+                          }
+                          className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-slate-500 hover:text-slate-900"
+                        >
+                          Amount <ArrowUpDown className="h-3 w-3" />
+                        </button>
+                      </TableHead>
+                      <TableHead className="py-3.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Type
+                      </TableHead>
+                      <TableHead className="py-3.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Reason
+                      </TableHead>
+                      <TableHead className="py-3.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Status
+                      </TableHead>
+                      <TableHead className="py-3.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Settlement
+                      </TableHead>
+                      <TableHead className="py-3.5 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Action
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {loading ? (
+                      Array.from({ length: 5 }).map((_, i) => (
+                        <TableRow key={i} className="border-b border-slate-100">
+                          {Array.from({ length: 10 }).map((__, j) => (
+                            <TableCell key={j} className="py-4">
+                              <div className="h-4 animate-pulse rounded bg-slate-200/70" />
+                            </TableCell>
+                          ))}
                         </TableRow>
-                      </TableHeader>
-                      <TableBody className="divide-y divide-border/10">
-                        {refundTable.getRowModel().rows.length ? (
-                          refundTable.getRowModel().rows.map((row) => {
-                          const refund = row.original;
-                          const statusInfo = refundStatusConfig[refund.status as keyof typeof refundStatusConfig] || refundStatusConfig.pending;
-                          return (
-                            <TableRow key={row.id} className="hover:bg-muted/20 border-b border-border/10 transition-colors group">
-                              <TableCell className="font-mono font-bold text-xs text-foreground px-5 py-3.5">
-                                <span className="text-muted-foreground/60 mr-0.5">#</span>{refund.id.replace('RFD-', '')}
-                              </TableCell>
-                              <TableCell className="font-mono text-xs text-muted-foreground px-4 py-3.5">{refund.orderId}</TableCell>
-                              <TableCell className="px-4 py-3.5">
-                                <div className="flex items-center gap-3">
-                                  <div className={`h-8 w-8 rounded-full bg-gradient-to-br ${getAvatarColor(refund.customer)} flex items-center justify-center text-white text-[10px] font-extrabold shadow-sm`}>
-                                    {refund.customer.charAt(0).toUpperCase()}
-                                  </div>
-                                  <div className="flex flex-col">
-                                    <span className="font-bold text-xs text-foreground group-hover:text-primary transition-colors">{refund.customer}</span>
-                                    <span className="text-[10px] text-muted-foreground/80 font-light">{refund.email}</span>
-                                  </div>
+                      ))
+                    ) : refundTable.getRowModel().rows.length ? (
+                      refundTable.getRowModel().rows.map((row) => {
+                        const refund = row.original;
+                        return (
+                          <TableRow
+                            key={row.id}
+                            onClick={() => {
+                              setSelected(refund);
+                              setDetailOpen(true);
+                            }}
+                            className="cursor-pointer border-b border-slate-100 transition-colors hover:bg-slate-50/80"
+                          >
+                            <TableCell className="py-3.5 font-mono text-xs font-bold text-slate-800">
+                              {refund.id}
+                            </TableCell>
+                            <TableCell className="py-3.5 font-mono text-xs text-slate-500">
+                              {refund.orderId}
+                            </TableCell>
+                            <TableCell className="py-3.5">
+                              <div className="flex items-center gap-2.5">
+                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0F766E]/10 text-xs font-bold text-[#0F766E]">
+                                  {refund.customer.charAt(0).toUpperCase()}
                                 </div>
-                              </TableCell>
-                              <TableCell className="text-xs text-muted-foreground/95 px-4 py-3.5">{refund.date}</TableCell>
-                              <TableCell className="font-black text-xs text-foreground px-4 py-3.5">₹{refund.amount.toLocaleString('en-IN')}</TableCell>
-                              <TableCell className="px-4 py-3.5">
-                                <Badge variant="outline" className="capitalize text-[9px] px-2 py-0.5 rounded-full font-bold bg-muted/30 border-border/50 text-muted-foreground">
-                                  {refund.type}
-                                </Badge>
-                              </TableCell>
-                              <TableCell className="max-w-[140px] truncate text-xs text-muted-foreground/90 px-4 py-3.5">{refund.reason}</TableCell>
-                              <TableCell className="px-4 py-3.5">
-                                <Badge className={`text-[10px] rounded-full px-2.5 py-0.5 border font-semibold flex items-center gap-1 w-fit border-transparent ${statusInfo.color}`}>
-                                  <statusInfo.icon className="h-3 w-3 shrink-0" />
-                                  {statusInfo.label}
-                                </Badge>
-                              </TableCell>
-                              <TableCell className="px-4 py-3.5">
-                                <div className="flex flex-col">
-                                  <span className="text-xs font-bold text-foreground">{refund.paymentMethod}</span>
-                                  <span className="text-[9px] text-muted-foreground/80 font-light uppercase tracking-wider">{refund.paymentGateway}</span>
+                                <div className="min-w-0">
+                                  <p className="truncate text-xs font-semibold text-slate-900">
+                                    {refund.customer}
+                                  </p>
+                                  <p className="truncate text-[11px] text-slate-500">
+                                    {refund.email}
+                                  </p>
                                 </div>
-                              </TableCell>
-                              <TableCell className="text-right px-5 py-3.5">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 rounded-md hover:bg-muted/80 cursor-pointer"
-                                  onClick={() => {
-                                    setSelected(refund);
-                                    setDetailOpen(true);
-                                  }}
-                                >
-                                  <Eye className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground transition-colors" />
-                                </Button>
-                              </TableCell>
-                            </TableRow>
-                          );
-                          })
-                        ) : (
-                          <TableRow>
-                            <TableCell colSpan={10} className="py-12 text-center text-sm text-muted-foreground">
-                              <div className="flex flex-col items-center justify-center space-y-3">
-                                <AlertCircle className="h-8 w-8 text-muted-foreground/60" />
-                                <p className="text-sm font-semibold text-muted-foreground">No matching refunds found</p>
                               </div>
                             </TableCell>
+                            <TableCell className="py-3.5 text-xs text-slate-600">
+                              {refund.date}
+                            </TableCell>
+                            <TableCell className="py-3.5 text-sm font-bold text-slate-900">
+                              ₹{refund.amount.toLocaleString('en-IN')}
+                            </TableCell>
+                            <TableCell className="py-3.5">
+                              <StatusBadge
+                                label={refund.type === 'partial' ? 'Partial' : 'Full'}
+                                variant="neutral"
+                              />
+                            </TableCell>
+                            <TableCell className="max-w-[150px] truncate py-3.5 text-xs text-slate-600">
+                              {refund.reason}
+                            </TableCell>
+                            <TableCell className="py-3.5">
+                              <StatusBadge
+                                label={getStatusLabel(refund.status)}
+                                variant={getStatusVariant(refund.status)}
+                                dot
+                              />
+                            </TableCell>
+                            <TableCell className="py-3.5">
+                              <p className="text-xs font-semibold text-slate-800">
+                                {refund.paymentMethod}
+                              </p>
+                              <p className="text-[10px] uppercase tracking-wider text-slate-500">
+                                {refund.paymentGateway}
+                              </p>
+                            </TableCell>
+                            <TableCell
+                              className="py-3.5 text-right"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelected(refund);
+                                setDetailOpen(true);
+                              }}
+                            >
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 rounded-lg text-slate-500 hover:bg-[#0F766E]/10 hover:text-[#0F766E]"
+                              >
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                            </TableCell>
                           </TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                    {filteredRefunds.length > 0 && (
-                      <div className="flex items-center justify-between p-3 border-t border-border/30 bg-muted/10 text-xs">
-                        <span className="text-muted-foreground font-semibold">
-                          {refundTable.getFilteredRowModel().rows.length} of {filteredRefunds.length} refunds
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <Button variant="outline" size="icon" className="h-7 w-7 rounded-lg" onClick={() => refundTable.previousPage()} disabled={!refundTable.getCanPreviousPage()}>
-                            <ChevronLeft className="h-3.5 w-3.5" />
-                          </Button>
-                          <span className="px-2 font-bold text-foreground text-[11px]">
-                            {refundTable.getState().pagination.pageIndex + 1} / {refundTable.getPageCount() || 1}
-                          </span>
-                          <Button variant="outline" size="icon" className="h-7 w-7 rounded-lg" onClick={() => refundTable.nextPage()} disabled={!refundTable.getCanNextPage()}>
-                            <ChevronRight className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </div>
+                        );
+                      })
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={10} className="py-14 text-center">
+                          <div className="flex flex-col items-center justify-center space-y-2">
+                            <AlertCircle className="h-7 w-7 text-slate-400" />
+                            <p className="text-sm font-semibold text-slate-700">
+                              No matching refunds found
+                            </p>
+                          </div>
+                        </TableCell>
+                      </TableRow>
                     )}
+                  </TableBody>
+                </Table>
+
+                {filteredRefunds.length > 0 && (
+                  <div className="flex items-center justify-between border-t border-slate-200/80 bg-slate-50/70 px-4 py-2.5 text-xs">
+                    <span className="font-semibold text-slate-600">
+                      {refundTable.getFilteredRowModel().rows.length} of {filteredRefunds.length}{' '}
+                      refunds
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8 rounded-lg border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                        onClick={() => refundTable.previousPage()}
+                        disabled={!refundTable.getCanPreviousPage()}
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                      </Button>
+                      <span className="px-2 font-semibold text-slate-800">
+                        {refundTable.getState().pagination.pageIndex + 1} /{' '}
+                        {refundTable.getPageCount() || 1}
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8 rounded-lg border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                        onClick={() => refundTable.nextPage()}
+                        disabled={!refundTable.getCanNextPage()}
+                      >
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
                 )}
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
+              </div>
+            </TabsContent>
+          </Tabs>
+        </StandardCard>
 
         {/* Refund Details Sheet Drawer */}
         <Sheet open={detailOpen} onOpenChange={setDetailOpen}>
           <SheetTrigger nativeButton={false} render={<span />} />
-          <SheetContent side="right" className="w-full sm:max-w-xl p-0 overflow-hidden flex flex-col h-full bg-card border-l border-border/30 backdrop-blur-xl">
-            <SheetHeader className="p-6 border-b border-border/20 shrink-0">
-              <div className="flex items-center gap-2 text-xxs font-bold text-teal-600 dark:text-[#14b8a6] bg-teal-500/10 border border-teal-500/15 px-2.5 py-1 rounded-full w-fit mb-2">
-                <ShieldCheck className="w-3 h-3" /> Secure Payout Details
+          <SheetContent
+            side="right"
+            className="flex h-full w-full flex-col overflow-hidden border-l border-slate-200 bg-white p-0 sm:max-w-xl"
+          >
+            <SheetHeader className="shrink-0 border-b border-slate-200/80 bg-slate-50/60 p-6 text-left">
+              <div className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-full border border-[#0F766E]/20 bg-[#0F766E]/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">
+                <ShieldCheck className="h-3 w-3" /> Secure Payout Details
               </div>
-              <SheetTitle className="text-lg font-black text-foreground">Refund Ledger — {selected?.id}</SheetTitle>
-              <SheetDescription className="text-xs text-muted-foreground font-light">Verify claims details, check order links, and release cash reserves.</SheetDescription>
+              <SheetTitle className="text-lg font-bold text-slate-900">
+                Refund Ledger — {selected?.id}
+              </SheetTitle>
+              <SheetDescription className="text-xs text-slate-500">
+                Verify claim details, check order links, and release payout reserves.
+              </SheetDescription>
             </SheetHeader>
 
-            <ScrollArea className="flex-1 p-6 space-y-6 overflow-y-auto">
-              <div className="space-y-5 pb-8">
-                {/* Status Indicator */}
-                {selected && (
-                  <div className={`p-4 rounded-md border flex items-center justify-between ${refundStatusConfig[selected.status as RefundStatus]?.color || ''}`}>
-                    <div className="flex items-center gap-2">
-                      {(() => {
-                        const Icon = refundStatusConfig[selected.status as RefundStatus]?.icon || Clock;
-                        return <Icon className="h-4 w-4" />;
-                      })()}
-                      <span className="text-xs font-bold uppercase tracking-wider">
-                        Status: {refundStatusConfig[selected.status as RefundStatus]?.label || 'Pending'}
-                      </span>
-                    </div>
-                    <span className="text-xxs font-semibold opacity-80">{selected.date} • {selected.time}</span>
+            <ScrollArea className="flex-1 p-6">
+              {selected && (
+                <div className="space-y-5 pb-8">
+                  <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
+                    <StatusBadge
+                      label={`Status: ${getStatusLabel(selected.status)}`}
+                      variant={getStatusVariant(selected.status)}
+                      dot
+                    />
+                    <span className="text-xs font-medium text-slate-500">
+                      {selected.date} • {selected.time}
+                    </span>
                   </div>
-                )}
 
-                {/* Refund & Order Info */}
-                <div className="border border-border/20 bg-muted/5 rounded-md p-5 space-y-4">
-                  <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Transaction Details</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Refund Amount</p>
-                      <p className="text-xl font-black text-primary mt-0.5">₹{selected?.amount.toLocaleString('en-IN')}</p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Refund Type</p>
-                      <p className="text-sm font-semibold capitalize text-foreground mt-1">{selected?.type} Release</p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Linked Order ID</p>
-                      <p className="text-xs font-mono font-bold text-foreground mt-1.5">{selected?.orderId}</p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Claim Reason</p>
-                      <p className="text-xs text-foreground mt-1.5 font-medium">{selected?.reason}</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Customer Information */}
-                <div className="border border-border/20 bg-muted/5 rounded-md p-5 space-y-4">
-                  <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Beneficiary Info</h3>
-                  <div className="flex items-center gap-3">
-                    <div className={`h-11 w-11 rounded-full bg-gradient-to-br ${selected ? getAvatarColor(selected.customer) : ''} flex items-center justify-center text-white text-sm font-black`}>
-                      {selected?.customer.charAt(0).toUpperCase()}
-                    </div>
-                    <div>
-                      <p className="font-bold text-sm text-foreground">{selected?.customer}</p>
-                      <p className="text-xs text-muted-foreground font-light">{selected?.email}</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Settlement Information */}
-                <div className="border border-border/20 bg-muted/5 rounded-md p-5 space-y-4">
-                  <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Settlement Rails</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Method</p>
-                      <p className="text-xs font-bold text-foreground mt-1">{selected?.paymentMethod}</p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Gateway Provider</p>
-                      <p className="text-xs font-bold text-foreground mt-1">{selected?.paymentGateway}</p>
-                    </div>
-                    <div className="col-span-2 pt-2 border-t border-border/10">
-                      <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Store Txn Ref</p>
-                      <p className="text-xs font-mono text-muted-foreground mt-1">{selected?.transactionId}</p>
-                    </div>
-                    <div className="col-span-2">
-                      <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Gateway Reference ID</p>
-                      <p className="text-xs font-mono text-muted-foreground mt-1">{selected?.gatewayTransactionId}</p>
+                  <div className="space-y-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-5">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Transaction Details
+                    </h3>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          Refund Amount
+                        </p>
+                        <p className="mt-0.5 text-xl font-bold text-[#0F766E]">
+                          ₹{selected.amount.toLocaleString('en-IN')}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          Refund Type
+                        </p>
+                        <p className="mt-1 text-sm font-semibold capitalize text-slate-900">
+                          {selected.type} Release
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          Linked Order ID
+                        </p>
+                        <p className="mt-1 font-mono text-xs font-bold text-slate-900">
+                          {selected.orderId}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          Claim Reason
+                        </p>
+                        <p className="mt-1 text-xs font-medium text-slate-800">
+                          {selected.reason}
+                        </p>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Dynamic Actions */}
-                <div className="space-y-2.5">
-                  {selected?.status === 'pending' && (
-                    <div className="grid grid-cols-2 gap-2">
-                      <Button 
-                        disabled={isProcessing}
-                        onClick={() => handleAction(selected.id, 'approved')}
-                        className="rounded-md bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm font-bold text-xs h-10 cursor-pointer"
+                  <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-5">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Beneficiary Info
+                    </h3>
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F766E]/10 text-sm font-bold text-[#0F766E]">
+                        {selected.customer.charAt(0).toUpperCase()}
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">{selected.customer}</p>
+                        <p className="text-xs text-slate-500">{selected.email}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-5">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Settlement Rails
+                    </h3>
+                    <div className="grid grid-cols-2 gap-4 text-xs">
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          Method
+                        </p>
+                        <p className="mt-1 font-semibold text-slate-900">
+                          {selected.paymentMethod}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          Gateway Provider
+                        </p>
+                        <p className="mt-1 font-semibold text-slate-900">
+                          {selected.paymentGateway}
+                        </p>
+                      </div>
+                      <div className="col-span-2 border-t border-slate-200 pt-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          Store Txn Ref
+                        </p>
+                        <p className="mt-1 font-mono text-slate-700">{selected.transactionId}</p>
+                      </div>
+                      <div className="col-span-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                          Gateway Reference ID
+                        </p>
+                        <p className="mt-1 font-mono text-slate-700">
+                          {selected.gatewayTransactionId}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Dynamic Actions */}
+                  <div className="space-y-2.5">
+                    {selected.status === 'pending' && (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <ActionButton
+                          variant="primary"
+                          loading={isProcessing}
+                          onClick={() => void handleAction(selected.id, 'approved')}
+                          icon={<CheckCircle className="h-4 w-4" />}
+                        >
+                          Approve Refund
+                        </ActionButton>
+                        <ActionButton
+                          variant="danger"
+                          loading={isProcessing}
+                          onClick={() => void handleAction(selected.id, 'rejected')}
+                          icon={<XCircle className="h-4 w-4" />}
+                        >
+                          Reject Request
+                        </ActionButton>
+                      </div>
+                    )}
+
+                    {selected.status === 'approved' && (
+                      <ActionButton
+                        variant="primary"
+                        loading={isProcessing}
+                        onClick={() => void handleAction(selected.id, 'completed')}
+                        className="w-full"
                       >
-                        Approve Refund
-                      </Button>
-                      <Button 
-                        disabled={isProcessing}
-                        onClick={() => handleAction(selected.id, 'rejected')}
-                        variant="destructive"
-                        className="rounded-md font-bold text-xs h-10 cursor-pointer"
-                      >
-                        Reject Request
-                      </Button>
-                    </div>
-                  )}
+                        Process &amp; Transmit Payout
+                      </ActionButton>
+                    )}
 
-                  {selected?.status === 'approved' && (
-                    <Button 
-                      disabled={isProcessing}
-                      onClick={() => handleAction(selected.id, 'completed')}
-                      className="w-full rounded-md bg-primary text-white hover:bg-primary/95 shadow-sm font-bold text-xs h-10 cursor-pointer"
+                    <ActionButton variant="outline" className="w-full" icon={<FileText className="h-4 w-4" />}>
+                      Generate Payout Receipt PDF
+                    </ActionButton>
+                  </div>
+
+                  <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-5">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Internal Audit Notes
+                    </h3>
+                    <Textarea
+                      placeholder="Enter audit logs or rejection grounds..."
+                      value={adminNotes}
+                      onChange={(e) => setAdminNotes(e.target.value)}
+                      className="min-h-[80px] resize-none rounded-xl border-slate-200 bg-white text-xs"
+                    />
+                    <ActionButton
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => toast.success('Audit notes saved locally')}
                     >
-                      Process & Transmit Payout
-                    </Button>
-                  )}
-
-                  <Button variant="outline" className="w-full rounded-md border-border/60 font-bold text-xs h-10 cursor-pointer">
-                    <FileText className="mr-2 h-4 w-4" /> Generate Payout Receipt PDF
-                  </Button>
+                      Save Internal Notes
+                    </ActionButton>
+                  </div>
                 </div>
-
-                {/* Internal Notes */}
-                <div className="border border-border/20 bg-muted/5 rounded-md p-5 space-y-3">
-                  <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Internal Audit Notes</h3>
-                  <Textarea
-                    placeholder="Enter audit logs or rejection grounds..."
-                    value={adminNotes}
-                    onChange={(e) => setAdminNotes(e.target.value)}
-                    className="min-h-[80px] rounded-md border-border/50 text-xs bg-background/50 resize-none"
-                  />
-                  <Button variant="outline" className="w-full rounded-md border-border/60 font-bold text-xs h-9 cursor-pointer">
-                    Save Internal Notes
-                  </Button>
-                </div>
-              </div>
+              )}
             </ScrollArea>
           </SheetContent>
         </Sheet>

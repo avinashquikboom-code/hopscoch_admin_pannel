@@ -5,7 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ChevronDown, X, Plus, Search, Check } from 'lucide-react';
+import { ChevronDown, X, Plus, Search, Check } from '@/components/icons/fa-icons';
 
 interface MultiSelectDropdownProps {
   label?: string;

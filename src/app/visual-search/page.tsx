@@ -28,7 +28,7 @@ import {
   Percent,
   Link as LinkIcon,
   RefreshCw
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
 import { AnimatePresence, motion } from 'framer-motion';
 
 
@@ -57,7 +57,7 @@ function normalizeSearch(raw: any) {
 }
 
 const mockGradients = [
-  'from-pink-400 to-rose-500',
+  'from-sky-400 to-rose-500',
   'from-blue-400 to-indigo-500',
   'from-emerald-400 to-teal-500',
 ];
@@ -285,11 +285,11 @@ export default function VisualSearchPage() {
           </Card>
 
           <Card className="border-border/30 rounded-xl bg-card/60 backdrop-blur-md hover:shadow-md transition-all duration-300 relative overflow-hidden group">
-            <div className="absolute -top-12 -right-12 w-24 h-24 rounded-full bg-gradient-to-br from-violet-500/5 to-purple-500/5 blur-xl opacity-50 group-hover:scale-150 transition-all" />
+            <div className="absolute -top-12 -right-12 w-24 h-24 rounded-full bg-gradient-to-br from-teal-500/5 to-teal-500/5 blur-xl opacity-50 group-hover:scale-150 transition-all" />
             <CardContent className="p-6">
               <div className="flex justify-between items-center">
                 <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Palettes Extracted</span>
-                <div className="p-2 rounded-lg bg-violet-500/10 text-violet-500">
+                <div className="p-2 rounded-lg bg-teal-500/10 text-teal-500">
                   <Palette className="h-5 w-5" />
                 </div>
               </div>

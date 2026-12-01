@@ -1,128 +1,186 @@
 'use client';
 
 import { useState } from 'react';
-import { AdminLayout } from '@/components/layout/admin-layout';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
-import { AppDrawer } from '@/components/ui/app-drawer';
-import { PageHeader } from '@/components/layout/page-header';
-import { Plus, Edit, Trash2, Zap, Gift, Tag, Star } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
+import {
+  ShippingPage,
+  DataSourceNote,
+  Pill,
+  LButton,
+  EmptyState,
+  FormSheet,
+  Field,
+  inputClass,
+  type Tone,
+} from '@/components/shipping/shipping-ui';
+import { Plus, Edit, Trash2, Zap, Gift, Tag, Star } from '@/components/icons/fa-icons';
 
 type RuleType = 'min_order' | 'max_order' | 'coupon' | 'festival' | 'member';
-const ruleConfig: Record<RuleType, { label: string; icon: React.ComponentType<{className?: string}>; color: string }> = {
-  min_order: { label: 'Min Order Value', icon: Zap, color: 'text-[#14b8a6] bg-[#14b8a6]/10' },
-  max_order: { label: 'Max Order Value', icon: Zap, color: 'text-blue-500 bg-blue-500/10' },
-  coupon:    { label: 'Coupon Based',   icon: Tag,  color: 'text-amber-500 bg-amber-500/10' },
-  festival:  { label: 'Festival Offer', icon: Gift, color: 'text-violet-500 bg-violet-500/10' },
-  member:    { label: 'Member Offer',   icon: Star, color: 'text-rose-500 bg-rose-500/10' },
+
+const ruleConfig: Record<RuleType, { label: string; icon: React.ComponentType<{ className?: string }>; tone: Tone }> = {
+  min_order: { label: 'Minimum order value', icon: Zap, tone: 'teal' },
+  max_order: { label: 'Maximum order value', icon: Zap, tone: 'cyan' },
+  coupon: { label: 'Coupon code', icon: Tag, tone: 'amber' },
+  festival: { label: 'Festival offer', icon: Gift, tone: 'rose' },
+  member: { label: 'Members', icon: Star, tone: 'emerald' },
 };
 
-const initialRules = [
-  { id: '1', name: 'Free Shipping on ₹999+', type: 'min_order' as RuleType, value: 999, coupon: '', active: true },
-  { id: '2', name: 'Free for Premium Members', type: 'member' as RuleType, value: 0, coupon: '', active: true },
-  { id: '3', name: 'Festival Special — Diwali', type: 'festival' as RuleType, value: 499, coupon: '', active: false },
-  { id: '4', name: 'Coupon: FREESHIP', type: 'coupon' as RuleType, value: 0, coupon: 'FREESHIP', active: true },
+type Rule = { id: string; name: string; type: RuleType; value: number; coupon: string; active: boolean };
+
+// Example data — not connected to the server yet.
+const initialRules: Rule[] = [
+  { id: '1', name: 'Free shipping on ₹999+', type: 'min_order', value: 999, coupon: '', active: true },
+  { id: '2', name: 'Free for premium members', type: 'member', value: 0, coupon: '', active: true },
+  { id: '3', name: 'Festival special — Diwali', type: 'festival', value: 499, coupon: '', active: false },
+  { id: '4', name: 'Coupon: FREESHIP', type: 'coupon', value: 0, coupon: 'FREESHIP', active: true },
 ];
 
-export default function FreeShippingPage() {
-  const [rules, setRules] = useState(initialRules);
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', type: 'min_order' as RuleType, value: '', coupon: '' });
+const emptyForm = { name: '', type: 'min_order' as RuleType, value: '', coupon: '' };
+const usesValue = (t: RuleType) => t === 'min_order' || t === 'max_order' || t === 'festival';
 
-  const handleAdd = (e: React.FormEvent) => {
+const describe = (r: Rule) => {
+  switch (r.type) {
+    case 'min_order':
+    case 'festival':
+      return `Orders of ₹${r.value.toLocaleString('en-IN')} or more ship free`;
+    case 'max_order':
+      return `Orders up to ₹${r.value.toLocaleString('en-IN')} ship free`;
+    case 'coupon':
+      return `Customers who use code ${r.coupon || '—'} ship free`;
+    case 'member':
+      return 'Members always ship free';
+  }
+};
+
+export default function FreeShippingPage() {
+  const [rules, setRules] = useState<Rule[]>(initialRules);
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Rule | null>(null);
+  const [form, setForm] = useState(emptyForm);
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm(emptyForm);
+    setOpen(true);
+  };
+  const openEdit = (r: Rule) => {
+    setEditing(r);
+    setForm({ name: r.name, type: r.type, value: r.value ? String(r.value) : '', coupon: r.coupon });
+    setOpen(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setRules(rs => [...rs, { id: String(rs.length + 1), ...form, value: Number(form.value), active: true }]);
-    setForm({ name: '', type: 'min_order', value: '', coupon: '' });
+    const values = { name: form.name, type: form.type, value: Number(form.value) || 0, coupon: form.coupon.toUpperCase() };
+    if (editing) setRules((rs) => rs.map((r) => (r.id === editing.id ? { ...r, ...values } : r)));
+    else setRules((rs) => [...rs, { id: String(Date.now()), ...values, active: true }]);
     setOpen(false);
   };
 
+  const toggle = (id: string) => setRules((rs) => rs.map((r) => (r.id === id ? { ...r, active: !r.active } : r)));
+  const remove = (r: Rule) => confirm(`Delete "${r.name}"?`) && setRules((rs) => rs.filter((x) => x.id !== r.id));
+
+  const activeCount = rules.filter((r) => r.active).length;
+
   return (
-    <AdminLayout>
-      <div className="space-y-8 pb-12">
-        <PageHeader
-          titlePart1="Shipping"
-          titlePart2="Free Rules"
-          badgeText="Logistics Command Center"
-          subtitle="Configure conditions for free shipping eligibility."
+    <ShippingPage
+      title="Free"
+      accent="Shipping"
+      subtitle={`When delivery is free · ${activeCount} of ${rules.length} rules on`}
+      actions={
+        <LButton onClick={openCreate}>
+          <Plus className="h-3.5 w-3.5" /> Add rule
+        </LButton>
+      }
+    >
+      <DataSourceNote kind="sample" />
 
-          actions={
-            <Button onClick={() => setOpen(true)} className="rounded-md gap-2 bg-primary text-white hover:bg-primary/95 shadow-sm shadow-[#14b8a6]/10 cursor-pointer">
-              <Plus className="h-4 w-4" /> Add Rule
-            </Button>
-          }
-        />
-
-        <AppDrawer
-          title="Add Free Shipping Rule"
-          subtitle="Define when free shipping is applied."
-          open={open}
-          onClose={setOpen}
-          onSubmit={handleAdd}
-        >
-          <div className="space-y-6">
-            <div className="space-y-3">
-              <Label className="text-sm font-semibold">Rule Name *</Label>
-              <Input required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. Free on ₹999+" className="h-11 rounded-lg" />
-            </div>
-            <div className="space-y-3">
-              <Label className="text-sm font-semibold">Rule Type</Label>
-              <select value={form.type} onChange={e => setForm({ ...form, type: e.target.value as RuleType })}
-                className="w-full h-11 rounded-lg border border-border/60 bg-background px-3 text-sm focus:border-primary outline-none">
-                {Object.entries(ruleConfig).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-              </select>
-            </div>
-            {(form.type === 'min_order' || form.type === 'max_order' || form.type === 'festival') && (
-              <div className="space-y-3">
-                <Label className="text-sm font-semibold">Minimum Order Value (₹)</Label>
-                <Input type="number" value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} placeholder="e.g. 999" className="h-11 rounded-lg" />
-              </div>
-            )}
-            {form.type === 'coupon' && (
-              <div className="space-y-3">
-                <Label className="text-sm font-semibold">Coupon Code</Label>
-                <Input value={form.coupon} onChange={e => setForm({ ...form, coupon: e.target.value })} placeholder="e.g. FREESHIP" className="h-11 rounded-lg uppercase" />
-              </div>
-            )}
-          </div>
-        </AppDrawer>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {rules.map((r) => {
+      {rules.length === 0 ? (
+        <EmptyState icon={Zap} title="No free shipping rules" hint="Add one to offer free delivery on qualifying orders." />
+      ) : (
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {rules.map((r, i) => {
             const cfg = ruleConfig[r.type];
-            const Icon = cfg.icon;
-            const [color, bg] = cfg.color.split(' ');
             return (
-              <Card key={r.id} className={`border-border/40 bg-card rounded-lg transition-all ${!r.active ? 'opacity-60' : ''}`}>
-                <CardContent className="p-5">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-3">
-                      <div className={`h-9 w-9 rounded-md flex items-center justify-center ${bg} ${color}`}>
-                        <Icon className="h-4.5 w-4.5" />
-                      </div>
-                      <div>
-                        <p className="font-bold text-sm text-foreground">{r.name}</p>
-                        <Badge className={`text-[10px] rounded-full px-2 border-transparent mt-0.5 ${bg} ${color}`}>{cfg.label}</Badge>
-                      </div>
-                    </div>
-                    <Badge className={`text-[10px] rounded-full px-2.5 border-transparent font-semibold ${r.active ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-muted text-muted-foreground'}`}>
-                      {r.active ? 'Active' : 'Inactive'}
-                    </Badge>
+              <motion.li
+                key={r.id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.05 }}
+                className={cn(
+                  'rounded-2xl border border-border/70 p-5 shadow-sm transition-colors',
+                  r.active ? 'bg-card hover:border-teal-600/40' : 'bg-muted/30'
+                )}
+              >
+                <div className="flex items-start gap-3">
+                  <span className={cn('rounded-xl p-2.5', r.active ? 'bg-teal-700 text-white' : 'bg-muted text-muted-foreground')}>
+                    <cfg.icon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className={cn('font-semibold', r.active ? 'text-foreground' : 'text-muted-foreground')}>{r.name}</p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">{describe(r)}</p>
                   </div>
-                  {r.value > 0 && <p className="text-xs text-muted-foreground mb-3">Min Order: <span className="font-semibold text-foreground">₹{r.value}</span></p>}
-                  {r.coupon && <p className="text-xs text-muted-foreground mb-3">Coupon: <span className="font-mono font-bold text-[#14b8a6]">{r.coupon}</span></p>}
-                  <div className="flex gap-1 justify-end">
-                    <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md hover:bg-muted/60"><Edit className="h-3.5 w-3.5" /></Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md hover:bg-rose-500/10 text-rose-500" onClick={() => setRules(rs => rs.filter(x => x.id !== r.id))}><Trash2 className="h-3.5 w-3.5" /></Button>
+                  <Switch checked={r.active} onCheckedChange={() => toggle(r.id)} aria-label={`Enable ${r.name}`} />
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3">
+                  <Pill tone={cfg.tone}>{cfg.label}</Pill>
+                  <div className="flex gap-1">
+                    <LButton size="sm" variant="ghost" onClick={() => openEdit(r)} aria-label={`Edit ${r.name}`}>
+                      <Edit className="h-3.5 w-3.5" />
+                    </LButton>
+                    <LButton
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => remove(r)}
+                      aria-label={`Delete ${r.name}`}
+                      className="text-rose-500 hover:bg-rose-500/10 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </LButton>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </motion.li>
             );
           })}
-        </div>
-      </div>
-    </AdminLayout>
+        </ul>
+      )}
+
+      <FormSheet
+        open={open}
+        onOpenChange={setOpen}
+        title={editing ? 'Edit free shipping rule' : 'New free shipping rule'}
+        description="Decide when delivery is free"
+        icon={Zap}
+        formId="free-ship-form"
+        submitLabel={editing ? 'Save changes' : 'Add rule'}
+      >
+        <form id="free-ship-form" onSubmit={handleSubmit} className="space-y-5">
+          <Field label="Rule name" htmlFor="name">
+            <input id="name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Free on ₹999+" className={inputClass} />
+          </Field>
+          <Field label="Applies when" htmlFor="type">
+            <select id="type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as RuleType })} className={`${inputClass} cursor-pointer`}>
+              {Object.entries(ruleConfig).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {usesValue(form.type) && (
+            <Field label={form.type === 'max_order' ? 'Maximum order value (₹)' : 'Minimum order value (₹)'} htmlFor="value">
+              <input id="value" type="number" min="0" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} placeholder="e.g. 999" className={inputClass} />
+            </Field>
+          )}
+          {form.type === 'coupon' && (
+            <Field label="Coupon code" htmlFor="coupon">
+              <input id="coupon" required value={form.coupon} onChange={(e) => setForm({ ...form, coupon: e.target.value.toUpperCase() })} placeholder="e.g. FREESHIP" className={`${inputClass} font-mono uppercase`} />
+            </Field>
+          )}
+        </form>
+      </FormSheet>
+    </ShippingPage>
   );
 }

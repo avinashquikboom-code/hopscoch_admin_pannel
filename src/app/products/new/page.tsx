@@ -7,6 +7,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AdminLayout } from '@/components/layout/admin-layout';
+import { PageHeader, ActionButton } from '@/components/ui/design-system';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -31,7 +32,7 @@ import {
   Plus,
   Sparkles,
   Image as ImageIcon
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
 import { motion } from 'framer-motion';
 import { toast } from '@/components/ui/toast';
 
@@ -398,34 +399,33 @@ export default function NewProductPage() {
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-            <Link href="/products">
-              <Button variant="ghost" size="icon" className="min-h-11 min-w-11 shrink-0">
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
-            </Link>
-            <div className="min-w-0">
-              <h1 className="text-2xl sm:text-3xl font-bold text-foreground truncate">New Product</h1>
-              <p className="text-muted-foreground mt-1 text-sm">Add a new product to your inventory</p>
-            </div>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
-            <Button variant="outline" type="button" className="min-h-11 w-full sm:w-auto">
-              <Eye className="mr-2 h-4 w-4" />
-              Preview
-            </Button>
-            <Button 
-              className="bg-primary hover:bg-primary-dark min-h-11 w-full sm:w-auto"
-              type="submit"
-              form="new-product-form"
-              disabled={isLoading}
-            >
-              <Save className="mr-2 h-4 w-4" />
-              {isLoading ? 'Saving...' : 'Save Product'}
-            </Button>
-          </div>
-        </div>
+        <PageHeader
+          titlePart1="New"
+          titlePart2="Product"
+          badgeText="Catalog Builder"
+          subtitle="Add a new product to your inventory"
+          actions={
+            <>
+              <Link href="/products">
+                <ActionButton variant="outline" icon={<ArrowLeft className="h-4 w-4" />}>
+                  Back
+                </ActionButton>
+              </Link>
+              <ActionButton variant="outline" icon={<Eye className="h-4 w-4" />}>
+                Preview
+              </ActionButton>
+              <ActionButton
+                variant="primary"
+                type="submit"
+                form="new-product-form"
+                loading={isLoading}
+                icon={<Save className="h-4 w-4" />}
+              >
+                {isLoading ? 'Saving...' : 'Save Product'}
+              </ActionButton>
+            </>
+          }
+        />
 
         <form id="new-product-form" onSubmit={handleSubmit}>
           <Tabs defaultValue="basic" className="space-y-6">

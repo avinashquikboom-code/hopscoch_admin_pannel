@@ -1,98 +1,85 @@
 'use client';
 
 import { useState } from 'react';
-import { AdminLayout } from '@/components/layout/admin-layout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { motion } from 'framer-motion';
 import { Switch } from '@/components/ui/switch';
-import { Truck, Zap, Clock, Sun, Store, Edit } from 'lucide-react';
-import { PageHeader } from '@/components/layout/page-header';
+import { cn } from '@/lib/utils';
+import { ShippingPage, DataSourceNote, Pill, type Tone } from '@/components/shipping/shipping-ui';
+import { Truck, Zap, Clock, Sun, Store } from '@/components/icons/fa-icons';
 
-const methods = [
-  {
-    id: '1', name: 'Standard Delivery', icon: Truck, color: 'text-blue-500', bg: 'bg-blue-500/10',
-    desc: 'Regular delivery within 3–5 business days.', price: '₹49', eta: '3–5 days',
-    tag: 'Most Popular', tagColor: 'bg-[#14b8a6]/10 text-[#14b8a6]', active: true,
-  },
-  {
-    id: '2', name: 'Express Delivery', icon: Zap, color: 'text-amber-500', bg: 'bg-amber-500/10',
-    desc: 'Priority processing and fast dispatch within 1–2 days.', price: '₹149', eta: '1–2 days',
-    tag: 'Fast', tagColor: 'bg-amber-500/10 text-amber-600 dark:text-amber-400', active: true,
-  },
-  {
-    id: '3', name: 'Same Day Delivery', icon: Clock, color: 'text-rose-500', bg: 'bg-rose-500/10',
-    desc: 'Order before 11 AM for same day delivery in metro cities.', price: '₹199', eta: 'Same day',
-    tag: 'Metro Only', tagColor: 'bg-rose-500/10 text-rose-600 dark:text-rose-400', active: true,
-  },
-  {
-    id: '4', name: 'Next Day Delivery', icon: Sun, color: 'text-violet-500', bg: 'bg-violet-500/10',
-    desc: 'Guaranteed delivery by next business day.', price: '₹99', eta: 'Next day',
-    tag: 'Guaranteed', tagColor: 'bg-violet-500/10 text-violet-600 dark:text-violet-400', active: false,
-  },
-  {
-    id: '5', name: 'Store Pickup', icon: Store, color: 'text-[#14b8a6]', bg: 'bg-[#14b8a6]/10',
-    desc: 'Pick up from nearest store. Free of charge. (Future Ready)', price: 'FREE', eta: 'Your choice',
-    tag: 'Coming Soon', tagColor: 'bg-muted text-muted-foreground', active: false,
-  },
+// Example data — not connected to the server yet.
+const methods: {
+  id: string;
+  name: string;
+  icon: React.ComponentType<{ className?: string }>;
+  desc: string;
+  price: string;
+  eta: string;
+  tag: string;
+  tone: Tone;
+  active: boolean;
+}[] = [
+  { id: '1', name: 'Standard delivery', icon: Truck, desc: 'Regular delivery within 3–5 business days.', price: '₹49', eta: '3–5 days', tag: 'Most popular', tone: 'teal', active: true },
+  { id: '2', name: 'Express delivery', icon: Zap, desc: 'Priority processing and dispatch within 1–2 days.', price: '₹149', eta: '1–2 days', tag: 'Fast', tone: 'amber', active: true },
+  { id: '3', name: 'Same-day delivery', icon: Clock, desc: 'Order before 11 AM for same-day delivery in metro cities.', price: '₹199', eta: 'Same day', tag: 'Metro only', tone: 'rose', active: true },
+  { id: '4', name: 'Next-day delivery', icon: Sun, desc: 'Guaranteed delivery by the next business day.', price: '₹99', eta: 'Next day', tag: 'Guaranteed', tone: 'cyan', active: false },
+  { id: '5', name: 'Store pickup', icon: Store, desc: 'Customer collects from the nearest store, free of charge.', price: 'Free', eta: 'Customer’s choice', tag: 'Coming soon', tone: 'slate', active: false },
 ];
 
 export default function DeliveryMethodsPage() {
   const [items, setItems] = useState(methods);
-
-  const toggle = (id: string) => setItems(ms => ms.map(m => m.id === id ? { ...m, active: !m.active } : m));
+  const toggle = (id: string) => setItems((ms) => ms.map((m) => (m.id === id ? { ...m, active: !m.active } : m)));
+  const activeCount = items.filter((m) => m.active).length;
 
   return (
-    <AdminLayout>
-      <div className="space-y-8 pb-12">
-        <PageHeader
-          titlePart1="Shipping"
-          titlePart2="Delivery Methods"
-          badgeText="Logistics Command Center"
-          subtitle="Enable or disable delivery options for your store."
+    <ShippingPage
+      title="Delivery"
+      accent="Methods"
+      subtitle={`Options customers can pick at checkout · ${activeCount} of ${items.length} on`}
+    >
+      <DataSourceNote kind="sample" />
 
-        />
-
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {items.map((m) => {
-            const Icon = m.icon;
-            return (
-              <Card key={m.id} className={`border-border/40 bg-card rounded-lg transition-all ${!m.active ? 'opacity-60' : 'hover:border-primary/30'}`}>
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className={`h-10 w-10 rounded-md flex items-center justify-center ${m.bg} ${m.color}`}>
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <CardTitle className="text-sm font-bold">{m.name}</CardTitle>
-                        <Badge className={`text-[10px] rounded-full px-2 border-transparent mt-0.5 ${m.tagColor}`}>{m.tag}</Badge>
-                      </div>
-                    </div>
-                    <Switch checked={m.active} onCheckedChange={() => toggle(m.id)} />
-                  </div>
-                </CardHeader>
-                <CardContent className="pt-0 space-y-4">
-                  <p className="text-xs text-muted-foreground font-light">{m.desc}</p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="bg-muted/30 rounded-md p-2.5 text-center">
-                      <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Charge</p>
-                      <p className={`text-sm font-bold mt-0.5 ${m.color}`}>{m.price}</p>
-                    </div>
-                    <div className="bg-muted/30 rounded-md p-2.5 text-center">
-                      <p className="text-[10px] text-muted-foreground uppercase tracking-wider">ETA</p>
-                      <p className="text-sm font-bold mt-0.5 text-foreground">{m.eta}</p>
-                    </div>
-                  </div>
-                  <Button variant="outline" size="sm" className="w-full rounded-md text-xs gap-1.5 border-border/60">
-                    <Edit className="h-3.5 w-3.5" /> Configure
-                  </Button>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      </div>
-    </AdminLayout>
+      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {items.map((m, i) => (
+          <motion.li
+            key={m.id}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: i * 0.05 }}
+            className={cn(
+              'flex flex-col rounded-2xl border border-border/70 p-5 shadow-sm transition-all',
+              m.active ? 'bg-card hover:border-teal-600/40' : 'bg-muted/30'
+            )}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <span
+                className={cn(
+                  'flex h-11 w-11 items-center justify-center rounded-xl',
+                  m.active ? 'bg-teal-700 text-white' : 'bg-muted text-muted-foreground'
+                )}
+              >
+                <m.icon className="h-5 w-5" />
+              </span>
+              <Switch checked={m.active} onCheckedChange={() => toggle(m.id)} aria-label={`Offer ${m.name}`} />
+            </div>
+            <div className="mt-4 flex items-center gap-2">
+              <h3 className={cn('text-base font-semibold', m.active ? 'text-foreground' : 'text-muted-foreground')}>{m.name}</h3>
+              <Pill tone={m.tone}>{m.tag}</Pill>
+            </div>
+            <p className="mt-1 flex-1 text-sm text-muted-foreground">{m.desc}</p>
+            <dl className="mt-4 grid grid-cols-2 gap-2 border-t border-border/60 pt-4">
+              <div>
+                <dt className="text-[11px] text-muted-foreground">Charge</dt>
+                <dd className="text-lg font-bold tabular-nums text-foreground">{m.price}</dd>
+              </div>
+              <div>
+                <dt className="text-[11px] text-muted-foreground">Delivery time</dt>
+                <dd className="text-lg font-bold text-foreground">{m.eta}</dd>
+              </div>
+            </dl>
+          </motion.li>
+        ))}
+      </ul>
+    </ShippingPage>
   );
 }

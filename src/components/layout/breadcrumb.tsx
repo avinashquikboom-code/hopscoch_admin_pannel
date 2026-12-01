@@ -1,52 +1,93 @@
 'use client';
 
+import { Fragment } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronRight, Home } from 'lucide-react';
+import { ChevronRight, Home } from '@/components/icons/fa-icons';
 import { cn } from '@/lib/utils';
-import { Fragment } from 'react';
 
-export function Breadcrumb() {
+export interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
+
+interface BreadcrumbsProps {
+  items?: BreadcrumbItem[];
+  className?: string;
+}
+
+const SEGMENT_LABELS: Record<string, string> = {
+  'sub-categories': 'Sub-Categories',
+  'colors-sizes': 'Colors & Sizes',
+  'visual-search': 'Visual Search',
+  'delivery-methods': 'Delivery Methods',
+  'free-shipping': 'Free Shipping',
+  'product-rewards': 'Product Rewards',
+  'category-rewards': 'Category Rewards',
+  'gift-cards': 'Gift Cards',
+  cod: 'Cash on Delivery',
+};
+
+function formatSegment(segment: string): string {
+  const lower = segment.toLowerCase();
+  if (SEGMENT_LABELS[lower]) return SEGMENT_LABELS[lower];
+  return segment
+    .split('-')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
   const pathname = usePathname();
-  
   const segments = pathname.split('/').filter(Boolean);
-  
-  if (segments.length === 0) return null;
 
-  const breadcrumbs = segments.map((segment, index) => {
-    const href = '/' + segments.slice(0, index + 1).join('/');
-    const isLast = index === segments.length - 1;
-    
-    return {
-      label: segment.charAt(0).toUpperCase() + segment.slice(1).replace(/-/g, ' '),
-      href,
-      isLast,
-    };
-  });
+  const computedItems: BreadcrumbItem[] =
+    items && items.length > 0
+      ? items
+      : segments.map((segment, index) => ({
+          label: formatSegment(segment),
+          href: index < segments.length - 1 ? '/' + segments.slice(0, index + 1).join('/') : undefined,
+        }));
+
+  if (computedItems.length === 0) return null;
 
   return (
-    <nav className="flex items-center space-x-1 text-sm text-muted-foreground">
+    <nav
+      aria-label="Breadcrumb"
+      className={cn(
+        'flex flex-wrap items-center gap-1.5 text-xs font-medium text-slate-500 font-sans',
+        className
+      )}
+    >
       <Link
         href="/dashboard"
-        className="flex items-center hover:text-foreground transition-colors"
+        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#0F766E]"
+        aria-label="Dashboard Home"
       >
-        <Home className="h-4 w-4" />
+        <Home className="h-3.5 w-3.5" />
+        <span className="hidden sm:inline">Dashboard</span>
       </Link>
-      {breadcrumbs.map((crumb, index) => (
-        <Fragment key={crumb.href}>
-          <ChevronRight className="h-4 w-4" />
-          {crumb.isLast ? (
-            <span className="font-medium text-foreground">{crumb.label}</span>
-          ) : (
-            <Link
-              href={crumb.href}
-              className="hover:text-foreground transition-colors"
-            >
-              {crumb.label}
-            </Link>
-          )}
-        </Fragment>
-      ))}
+
+      {computedItems.map((crumb, index) => {
+        const isLast = index === computedItems.length - 1 || !crumb.href;
+        return (
+          <Fragment key={`${crumb.label}-${index}`}>
+            <ChevronRight className="h-3 w-3 shrink-0 text-slate-300" />
+            {isLast ? (
+              <span className="truncate font-semibold text-slate-800">{crumb.label}</span>
+            ) : (
+              <Link
+                href={crumb.href!}
+                className="truncate rounded-md px-1.5 py-0.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#0F766E]"
+              >
+                {crumb.label}
+              </Link>
+            )}
+          </Fragment>
+        );
+      })}
     </nav>
   );
 }
+
+export const Breadcrumb = Breadcrumbs;

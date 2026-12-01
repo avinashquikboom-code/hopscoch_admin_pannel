@@ -1,42 +1,60 @@
 'use client';
+/* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect */
 
 import { useState, useEffect } from 'react';
-import { AdminLayout } from '@/components/layout/admin-layout';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { API_BASE } from '@/lib/api';
-import { PageHeader } from '@/components/layout/page-header';
 import {
-  Sparkles,
-  Save,
-  CheckCircle2,
-  AlertCircle,
-  ShieldCheck,
-  Zap,
-  Gift,
-  Coins,
-  ArrowLeft,
-  Settings2,
-  Flame,
-} from 'lucide-react';
-import Link from 'next/link';
+  LoyaltyPage,
+  LButton,
+  Panel,
+  Notice,
+  Field,
+  ToggleRow,
+  inputClass,
+  inr,
+  type Message,
+} from '@/components/loyalty/loyalty-ui';
+import { Sparkles, Save, Gift, Coins, Calendar } from '@/components/icons/fa-icons';
+
+type Form = {
+  enableRewardSystem: boolean;
+  enableWallet: boolean;
+  enableCashback: boolean;
+  enableReferral: boolean;
+  defaultRewardPoints: number;
+  pointsPer100: number;
+  rewardConversionRate: number;
+  maxRedeemablePointsPerOrder: number;
+  maxRedeemablePercentPerOrder: number;
+  minOrderAmount: number;
+  rewardExpiryDays: number;
+  dailyLoginReward: number;
+  birthdayReward: number;
+  welcomeReward: number;
+  referralReward: number;
+  reviewReward: number;
+  firstOrderReward: number;
+};
+
+const authHeader = () => ({
+  Authorization: `Bearer ${
+    localStorage.getItem('auth_token') || localStorage.getItem('token') || localStorage.getItem('admin_token') || ''
+  }`,
+});
 
 export default function LoyaltyRulesPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<Message>(null);
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<Form>({
     enableRewardSystem: true,
     enableWallet: true,
     enableCashback: true,
     enableReferral: true,
     defaultRewardPoints: 10,
     pointsPer100: 10,
-    rewardConversionRate: 0.01, // 100 Pts = ₹1
+    rewardConversionRate: 0.01, // 100 pts = ₹1
     maxRedeemablePointsPerOrder: 1000,
     maxRedeemablePercentPerOrder: 50,
     minOrderAmount: 100,
@@ -49,34 +67,33 @@ export default function LoyaltyRulesPage() {
     firstOrderReward: 100,
   });
 
+  const set = <K extends keyof Form>(key: K, val: Form[K]) => setForm((f) => ({ ...f, [key]: val }));
+
   const fetchRules = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/loyalty/rules`, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('auth_token') || localStorage.getItem('token') || localStorage.getItem('admin_token') || ''}`,
-        },
-      });
+      const res = await fetch(`${API_BASE}/loyalty/rules`, { headers: authHeader() });
       const json = await res.json();
       if (json.success && json.data) {
+        const d = json.data;
         setForm({
-          enableRewardSystem: json.data.enableRewardSystem !== false,
-          enableWallet: json.data.enableWallet !== false,
-          enableCashback: json.data.enableCashback !== false,
-          enableReferral: json.data.enableReferral !== false,
-          defaultRewardPoints: json.data.defaultRewardPoints || 10,
-          pointsPer100: Number(json.data.pointsPer100 || 10),
-          rewardConversionRate: Number(json.data.rewardConversionRate || 0.01),
-          maxRedeemablePointsPerOrder: json.data.maxRedeemablePointsPerOrder || 1000,
-          maxRedeemablePercentPerOrder: Number(json.data.maxRedeemablePercentPerOrder || 50),
-          minOrderAmount: Number(json.data.minOrderAmount || 100),
-          rewardExpiryDays: json.data.rewardExpiryDays || 365,
-          dailyLoginReward: json.data.dailyLoginReward || 5,
-          birthdayReward: json.data.birthdayReward || 100,
-          welcomeReward: json.data.welcomeReward || 50,
-          referralReward: json.data.referralReward || 100,
-          reviewReward: json.data.reviewReward || 20,
-          firstOrderReward: json.data.firstOrderReward || 100,
+          enableRewardSystem: d.enableRewardSystem !== false,
+          enableWallet: d.enableWallet !== false,
+          enableCashback: d.enableCashback !== false,
+          enableReferral: d.enableReferral !== false,
+          defaultRewardPoints: d.defaultRewardPoints || 10,
+          pointsPer100: Number(d.pointsPer100 || 10),
+          rewardConversionRate: Number(d.rewardConversionRate || 0.01),
+          maxRedeemablePointsPerOrder: d.maxRedeemablePointsPerOrder || 1000,
+          maxRedeemablePercentPerOrder: Number(d.maxRedeemablePercentPerOrder || 50),
+          minOrderAmount: Number(d.minOrderAmount || 100),
+          rewardExpiryDays: d.rewardExpiryDays || 365,
+          dailyLoginReward: d.dailyLoginReward || 5,
+          birthdayReward: d.birthdayReward || 100,
+          welcomeReward: d.welcomeReward || 50,
+          referralReward: d.referralReward || 100,
+          reviewReward: d.reviewReward || 20,
+          firstOrderReward: d.firstOrderReward || 100,
         });
       }
     } catch (err) {
@@ -90,22 +107,19 @@ export default function LoyaltyRulesPage() {
     fetchRules();
   }, []);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setSaving(true);
     setMessage(null);
     try {
       const res = await fetch(`${API_BASE}/loyalty/admin/rules`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('auth_token') || localStorage.getItem('token') || localStorage.getItem('admin_token') || ''}`,
-        },
+        headers: { 'Content-Type': 'application/json', ...authHeader() },
         body: JSON.stringify(form),
       });
       const json = await res.json();
       if (json.success) {
-        setMessage({ type: 'success', text: 'Global Loyalty & Reward Rules saved successfully!' });
+        setMessage({ type: 'success', text: 'Reward rules saved.' });
       } else {
         setMessage({ type: 'error', text: json.message || 'Failed to save rules' });
       }
@@ -116,258 +130,164 @@ export default function LoyaltyRulesPage() {
     }
   };
 
+  // Worked example for a ₹1,000 order with current settings
+  const exampleOrder = 1000;
+  const exampleEarn = Math.floor((exampleOrder / 100) * form.pointsPer100);
+  const maxByPercent = form.rewardConversionRate > 0
+    ? Math.floor((exampleOrder * form.maxRedeemablePercentPerOrder) / 100 / form.rewardConversionRate)
+    : 0;
+  const exampleMaxRedeem = Math.min(form.maxRedeemablePointsPerOrder, maxByPercent);
+
+  const num = (key: keyof Form, step?: string) => (
+    <input
+      id={key}
+      type="number"
+      step={step}
+      value={form[key] as number}
+      onChange={(e) => set(key, Number(e.target.value) as any)}
+      className={inputClass}
+      disabled={loading}
+    />
+  );
+
+  const events: { key: keyof Form; label: string; hint: string }[] = [
+    { key: 'welcomeReward', label: 'Sign-up', hint: 'When an account is created' },
+    { key: 'firstOrderReward', label: 'First order', hint: 'When the first order completes' },
+    { key: 'referralReward', label: 'Referral', hint: 'Per friend who signs up' },
+    { key: 'reviewReward', label: 'Product review', hint: 'Per verified review' },
+    { key: 'dailyLoginReward', label: 'Daily app open', hint: 'Once per day' },
+    { key: 'birthdayReward', label: 'Birthday', hint: 'On the customer’s birthday' },
+  ];
+
   return (
-    <AdminLayout>
-      <div className="space-y-8 p-6 max-w-[1400px] mx-auto">
-        <PageHeader
-          titlePart1="Global Reward Rules"
-          titlePart2="& Engine"
-          badgeText="GLOBAL RULES CONFIGURATION"
-          subtitle="Configure global earning formulas, point-to-INR conversions, order discount caps, and automated milestone rewards."
-          icon={<Settings2 className="h-8 w-8 text-amber-500" />}
-          actions={
-            <Button onClick={handleSave} disabled={saving} className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold shadow-md shadow-amber-500/20">
-              <Save className="mr-2 h-4 w-4" /> {saving ? 'Saving...' : 'Save Configuration'}
-            </Button>
-          }
-        />
+    <LoyaltyPage
+      title="Reward"
+      accent="Rules"
+      subtitle="Default earning and redemption rules. Product and category rules override these."
+      actions={
+        <LButton onClick={() => handleSave()} disabled={saving || loading}>
+          <Save className="h-3.5 w-3.5" /> {saving ? 'Saving…' : 'Save changes'}
+        </LButton>
+      }
+    >
+      <Notice message={message} />
 
-        {message && (
-          <div
-            className={`p-4 rounded-xl flex items-center gap-3 text-sm font-medium ${
-              message.type === 'success' ? 'bg-emerald-500/15 text-emerald-600 border border-emerald-500/30' : 'bg-red-500/15 text-red-600 border border-red-500/30'
-            }`}
-          >
-            {message.type === 'success' ? <CheckCircle2 className="h-5 w-5 shrink-0" /> : <AlertCircle className="h-5 w-5 shrink-0" />}
-            {message.text}
+      <form onSubmit={handleSave} className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="space-y-5 xl:col-span-8">
+          <Panel title="Programs" description="Turn each loyalty feature on or off across web, app and API" icon={Sparkles}>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <ToggleRow
+                label="Reward points"
+                description="Earn points on orders, redeem at checkout"
+                checked={form.enableRewardSystem}
+                onChange={(v) => set('enableRewardSystem', v)}
+              />
+              <ToggleRow
+                label="Wallet"
+                description="Store balance for payments and refunds"
+                checked={form.enableWallet}
+                onChange={(v) => set('enableWallet', v)}
+              />
+              <ToggleRow
+                label="Cashback"
+                description="Promotional credit paid into wallets"
+                checked={form.enableCashback}
+                onChange={(v) => set('enableCashback', v)}
+              />
+              <ToggleRow
+                label="Referrals"
+                description="Invite codes with sign-up bonuses"
+                checked={form.enableReferral}
+                onChange={(v) => set('enableReferral', v)}
+              />
+            </div>
+          </Panel>
+
+          <Panel title="Earning & redemption" description="How points are earned and how much they're worth" icon={Coins}>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Points per ₹100 spent" htmlFor="pointsPer100" hint="10 = a 10-point return per ₹100">
+                {num('pointsPer100')}
+              </Field>
+              <Field label="Value of 1 point (₹)" htmlFor="rewardConversionRate" hint={`0.01 means 100 points = ₹1`}>
+                {num('rewardConversionRate', '0.001')}
+              </Field>
+              <Field label="Minimum order (₹)" htmlFor="minOrderAmount" hint="Needed to earn or redeem">
+                {num('minOrderAmount')}
+              </Field>
+              <Field label="Max points per order" htmlFor="maxRedeemablePointsPerOrder" hint="Redemption cap per checkout">
+                {num('maxRedeemablePointsPerOrder')}
+              </Field>
+              <Field label="Max discount per order (%)" htmlFor="maxRedeemablePercentPerOrder" hint="Share of the order points can cover">
+                {num('maxRedeemablePercentPerOrder')}
+              </Field>
+              <Field label="Points expire after (days)" htmlFor="rewardExpiryDays" hint="Counted from inactivity">
+                {num('rewardExpiryDays')}
+              </Field>
+            </div>
+          </Panel>
+
+          <Panel title="Bonus points" description="Credited automatically when these events happen" icon={Gift}>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {events.map((ev) => (
+                <div key={ev.key} className="rounded-xl border border-border/60 p-3.5">
+                  <Field label={ev.label} htmlFor={ev.key} hint={ev.hint}>
+                    <div className="relative">
+                      {num(ev.key)}
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                        pts
+                      </span>
+                    </div>
+                  </Field>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        </div>
+
+        {/* Live preview */}
+        <aside className="xl:col-span-4">
+          <div className="space-y-5 xl:sticky xl:top-4">
+            <Panel title="Example: ₹1,000 order" description="Updates as you edit" icon={Calendar}>
+              <dl className="space-y-3 text-sm">
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">Customer earns</dt>
+                  <dd className="font-semibold text-foreground tabular-nums">{exampleEarn.toLocaleString()} pts</dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">Worth</dt>
+                  <dd className="font-semibold text-foreground tabular-nums">{inr(exampleEarn * form.rewardConversionRate)}</dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">Effective return</dt>
+                  <dd className="font-semibold text-foreground tabular-nums">
+                    {((exampleEarn * form.rewardConversionRate * 100) / exampleOrder).toFixed(2)}%
+                  </dd>
+                </div>
+                <div className="my-1 border-t border-border/60" />
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">Max points usable</dt>
+                  <dd className="font-semibold text-foreground tabular-nums">{exampleMaxRedeem.toLocaleString()} pts</dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">Max discount</dt>
+                  <dd className="font-semibold text-teal-700 tabular-nums dark:text-teal-300">
+                    {inr(exampleMaxRedeem * form.rewardConversionRate)}
+                  </dd>
+                </div>
+              </dl>
+              {exampleOrder < form.minOrderAmount && (
+                <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                  This order is below the ₹{form.minOrderAmount} minimum, so it would not earn or redeem points.
+                </p>
+              )}
+            </Panel>
+
+            <LButton type="submit" size="lg" className="w-full" disabled={saving || loading}>
+              <Save className="h-4 w-4" /> {saving ? 'Saving…' : 'Save changes'}
+            </LButton>
           </div>
-        )}
-
-        <form onSubmit={handleSave} className="space-y-6">
-          {/* Master Toggles */}
-          <Card className="border-border/60 shadow-sm">
-            <CardHeader className="border-b border-border/40 pb-4">
-              <CardTitle className="text-base font-bold flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-amber-500" /> Core Module Subsystems
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Master switches to globally enable or disable reward mechanisms across web, mobile, and backend APIs.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 space-y-4">
-              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30 border border-border/30 hover:bg-muted/50 transition-colors">
-                <div>
-                  <Label className="font-bold text-sm text-foreground">Reward Points System</Label>
-                  <p className="text-xs text-muted-foreground mt-0.5">Customers earn points on orders & redeem points for checkout discounts.</p>
-                </div>
-                <Switch
-                  checked={form.enableRewardSystem}
-                  onCheckedChange={(val) => setForm({ ...form, enableRewardSystem: val })}
-                />
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30 border border-border/30 hover:bg-muted/50 transition-colors">
-                <div>
-                  <Label className="font-bold text-sm text-foreground">Customer Digital Wallet</Label>
-                  <p className="text-xs text-muted-foreground mt-0.5">Allows storing money balance, quick checkout payments, and refund credits.</p>
-                </div>
-                <Switch
-                  checked={form.enableWallet}
-                  onCheckedChange={(val) => setForm({ ...form, enableWallet: val })}
-                />
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30 border border-border/30 hover:bg-muted/50 transition-colors">
-                <div>
-                  <Label className="font-bold text-sm text-foreground">Cashback Subsystem</Label>
-                  <p className="text-xs text-muted-foreground mt-0.5">Enables promotional cashback transactions directly credited to user wallets.</p>
-                </div>
-                <Switch
-                  checked={form.enableCashback}
-                  onCheckedChange={(val) => setForm({ ...form, enableCashback: val })}
-                />
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30 border border-border/30 hover:bg-muted/50 transition-colors">
-                <div>
-                  <Label className="font-bold text-sm text-foreground">Referral & Invite Program</Label>
-                  <p className="text-xs text-muted-foreground mt-0.5">Generates referral codes for users to invite friends & earn signup bonuses.</p>
-                </div>
-                <Switch
-                  checked={form.enableReferral}
-                  onCheckedChange={(val) => setForm({ ...form, enableReferral: val })}
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Points Calculation & Conversion */}
-          <Card className="border-border/60 shadow-sm">
-            <CardHeader className="border-b border-border/40 pb-4">
-              <CardTitle className="text-base font-bold flex items-center gap-2">
-                <Coins className="h-5 w-5 text-purple-500" /> Point Calculations & Currency Conversion
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Configure default earning multipliers, redemption thresholds, and currency equivalence.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold">Points Earned Per ₹100 Spent</Label>
-                <Input
-                  type="number"
-                  value={form.pointsPer100}
-                  onChange={(e) => setForm({ ...form, pointsPer100: Number(e.target.value) })}
-                  className="bg-card border-border/80 font-semibold"
-                />
-                <p className="text-[11px] text-muted-foreground">Default: 10 points = 10% points return rate</p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold">Conversion Rate (INR Per Point)</Label>
-                <Input
-                  type="number"
-                  step="0.001"
-                  value={form.rewardConversionRate}
-                  onChange={(e) => setForm({ ...form, rewardConversionRate: Number(e.target.value) })}
-                  className="bg-card border-border/80 font-semibold"
-                />
-                <p className="text-[11px] text-muted-foreground">0.01 means 100 Points = ₹1.00 INR Discount</p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold">Max Redeemable Points Per Order</Label>
-                <Input
-                  type="number"
-                  value={form.maxRedeemablePointsPerOrder}
-                  onChange={(e) => setForm({ ...form, maxRedeemablePointsPerOrder: Number(e.target.value) })}
-                  className="bg-card border-border/80 font-semibold"
-                />
-                <p className="text-[11px] text-muted-foreground">Cap limit per single order checkout</p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold">Max Order Discount Cap (%)</Label>
-                <Input
-                  type="number"
-                  value={form.maxRedeemablePercentPerOrder}
-                  onChange={(e) => setForm({ ...form, maxRedeemablePercentPerOrder: Number(e.target.value) })}
-                  className="bg-card border-border/80 font-semibold"
-                />
-                <p className="text-[11px] text-muted-foreground">Example: 50% max discount allowed from points</p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold">Minimum Order Amount (₹)</Label>
-                <Input
-                  type="number"
-                  value={form.minOrderAmount}
-                  onChange={(e) => setForm({ ...form, minOrderAmount: Number(e.target.value) })}
-                  className="bg-card border-border/80 font-semibold"
-                />
-                <p className="text-[11px] text-muted-foreground">Threshold required to earn or redeem points</p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold">Reward Expiry (Days)</Label>
-                <Input
-                  type="number"
-                  value={form.rewardExpiryDays}
-                  onChange={(e) => setForm({ ...form, rewardExpiryDays: Number(e.target.value) })}
-                  className="bg-card border-border/80 font-semibold"
-                />
-                <p className="text-[11px] text-muted-foreground">Points expire after specified days of inactivity</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Automated Event Rewards */}
-          <Card className="border-border/60 shadow-sm">
-            <CardHeader className="border-b border-border/40 pb-4">
-              <CardTitle className="text-base font-bold flex items-center gap-2">
-                <Gift className="h-5 w-5 text-emerald-500" /> Automated Event Rewards
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Instant point bonuses credited automatically upon customer milestones and triggers.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
-              <div className="p-3.5 rounded-xl bg-muted/20 border border-border/40 space-y-1.5">
-                <Label className="text-xs font-bold text-foreground">Welcome Bonus (Signup)</Label>
-                <Input
-                  type="number"
-                  value={form.welcomeReward}
-                  onChange={(e) => setForm({ ...form, welcomeReward: Number(e.target.value) })}
-                  className="bg-card font-semibold"
-                />
-                <p className="text-[11px] text-muted-foreground">Credited on account registration</p>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-muted/20 border border-border/40 space-y-1.5">
-                <Label className="text-xs font-bold text-foreground">Daily App Login Bonus</Label>
-                <Input
-                  type="number"
-                  value={form.dailyLoginReward}
-                  onChange={(e) => setForm({ ...form, dailyLoginReward: Number(e.target.value) })}
-                  className="bg-card font-semibold"
-                />
-                <p className="text-[11px] text-muted-foreground">Credited once per day on app open</p>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-muted/20 border border-border/40 space-y-1.5">
-                <Label className="text-xs font-bold text-foreground">Referral Bonus (Per Friend)</Label>
-                <Input
-                  type="number"
-                  value={form.referralReward}
-                  onChange={(e) => setForm({ ...form, referralReward: Number(e.target.value) })}
-                  className="bg-card font-semibold"
-                />
-                <p className="text-[11px] text-muted-foreground">Credited when referred user signs up</p>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-muted/20 border border-border/40 space-y-1.5">
-                <Label className="text-xs font-bold text-foreground">Product Review Reward</Label>
-                <Input
-                  type="number"
-                  value={form.reviewReward}
-                  onChange={(e) => setForm({ ...form, reviewReward: Number(e.target.value) })}
-                  className="bg-card font-semibold"
-                />
-                <p className="text-[11px] text-muted-foreground">Credited on verified product review</p>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-muted/20 border border-border/40 space-y-1.5">
-                <Label className="text-xs font-bold text-foreground">First Order Completion</Label>
-                <Input
-                  type="number"
-                  value={form.firstOrderReward}
-                  onChange={(e) => setForm({ ...form, firstOrderReward: Number(e.target.value) })}
-                  className="bg-card font-semibold"
-                />
-                <p className="text-[11px] text-muted-foreground">Credited on first completed order</p>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-muted/20 border border-border/40 space-y-1.5">
-                <Label className="text-xs font-bold text-foreground">Birthday Special Bonus</Label>
-                <Input
-                  type="number"
-                  value={form.birthdayReward}
-                  onChange={(e) => setForm({ ...form, birthdayReward: Number(e.target.value) })}
-                  className="bg-card font-semibold"
-                />
-                <p className="text-[11px] text-muted-foreground">Credited automatically on birthday</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <div className="flex justify-end pt-2">
-            <Button type="submit" disabled={saving} size="lg" className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold shadow-lg shadow-amber-500/25 px-8">
-              <Save className="mr-2 h-5 w-5" /> {saving ? 'Saving...' : 'Save Configuration'}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </AdminLayout>
+        </aside>
+      </form>
+    </LoyaltyPage>
   );
 }
-

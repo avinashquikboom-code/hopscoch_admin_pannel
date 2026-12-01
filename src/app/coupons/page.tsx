@@ -66,7 +66,7 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
 import { AnimatePresence, motion } from 'framer-motion';
 
 
@@ -299,7 +299,7 @@ export default function CouponsPage() {
           </Card>
 
           <Card className="border-border/30 rounded-xl bg-card/60 backdrop-blur-md hover:shadow-md transition-all duration-300 relative overflow-hidden group">
-            <div className="absolute -top-12 -right-12 w-24 h-24 rounded-full bg-gradient-to-br from-indigo-500/5 to-purple-500/5 blur-xl opacity-50 group-hover:scale-150 transition-all" />
+            <div className="absolute -top-12 -right-12 w-24 h-24 rounded-full bg-gradient-to-br from-indigo-500/5 to-teal-500/5 blur-xl opacity-50 group-hover:scale-150 transition-all" />
             <CardContent className="p-6">
               <div className="flex justify-between items-center">
                 <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Available Allocation</span>

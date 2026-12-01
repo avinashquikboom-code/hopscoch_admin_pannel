@@ -1,26 +1,27 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import { AdminLayout } from '@/components/layout/admin-layout';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useState, useEffect } from 'react';
+import { Switch } from '@/components/ui/switch';
+import { DataTable, type ColumnDef } from '@/components/ui/data-table';
 import {
-  useReactTable,
-  getCoreRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  ColumnDef,
-  SortingState,
-} from '@tanstack/react-table';
-import { AppDrawer } from '@/components/ui/app-drawer';
-import { PageHeader } from '@/components/layout/page-header';
-import { Plus, Search, Edit, Trash2, Globe, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
+  ShippingPage,
+  DataSourceNote,
+  StatGrid,
+  StatTile,
+  Panel,
+  Pill,
+  LButton,
+  SearchInput,
+  EmptyState,
+  FormSheet,
+  Field,
+  inputClass,
+} from '@/components/shipping/shipping-ui';
+import { Plus, Edit, Trash2, Globe, CheckCircle2, MapPin, XCircle } from '@/components/icons/fa-icons';
 
-const initialZones = [
+type Zone = { id: string; name: string; country: string; states: string; cities: string; pincodes: string; status: boolean };
+
+const initialZones: Zone[] = [
   { id: '1', name: 'Zone A — Metro', country: 'India', states: 'MH, DL, KA, TN', cities: 'Mumbai, Delhi, Bangalore, Chennai', pincodes: '400001-400099, 110001-110099', status: true },
   { id: '2', name: 'Zone B — Tier 1', country: 'India', states: 'GJ, RJ, UP', cities: 'Ahmedabad, Jaipur, Lucknow', pincodes: '380001-380099, 302001-302099', status: true },
   { id: '3', name: 'Zone C — Tier 2', country: 'India', states: 'BR, JH, OR', cities: 'Patna, Ranchi, Bhubaneswar', pincodes: '800001-800099', status: true },
@@ -28,215 +29,217 @@ const initialZones = [
   { id: '5', name: 'International — SAARC', country: 'Global', states: 'BD, LK, NP, PK', cities: 'Dhaka, Colombo, Kathmandu', pincodes: 'N/A', status: false },
 ];
 
+const STORAGE_KEY = 'fciseller_shipping_zones';
+const emptyForm = { name: '', country: 'India', states: '', cities: '', pincodes: '' };
+const split = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
+
+function Chips({ value, max = 3, mono }: { value: string; max?: number; mono?: boolean }) {
+  const items = split(value);
+  if (!items.length) return <span className="text-xs text-muted-foreground">—</span>;
+  return (
+    <div className="flex max-w-[260px] flex-wrap gap-1" title={value}>
+      {items.slice(0, max).map((x) => (
+        <span key={x} className={`rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-foreground ${mono ? 'font-mono' : ''}`}>
+          {x}
+        </span>
+      ))}
+      {items.length > max && <span className="px-1 text-[11px] text-muted-foreground">+{items.length - max}</span>}
+    </div>
+  );
+}
 
 export default function ShippingZonesPage() {
-  const [zones, setZones] = useState<any[]>([]);
+  const [zones, setZones] = useState<Zone[]>([]);
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
-  const [editingZone, setEditingZone] = useState<any | null>(null);
-  const [form, setForm] = useState({ name: '', country: 'India', states: '', cities: '', pincodes: '' });
+  const [editingZone, setEditingZone] = useState<Zone | null>(null);
+  const [form, setForm] = useState(emptyForm);
 
   useEffect(() => {
-    const saved = localStorage.getItem('fciseller_shipping_zones') || localStorage.getItem('hopscotch_shipping_zones');
-    if (saved) {
-      setZones(JSON.parse(saved));
-    } else {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('hopscotch_shipping_zones');
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setZones(saved ? JSON.parse(saved) : initialZones);
+      if (!saved) localStorage.setItem(STORAGE_KEY, JSON.stringify(initialZones));
+    } catch {
       setZones(initialZones);
-      localStorage.setItem('fciseller_shipping_zones', JSON.stringify(initialZones));
     }
   }, []);
 
-  const saveZones = (newZones: any[]) => {
-    setZones(newZones);
-    localStorage.setItem('fciseller_shipping_zones', JSON.stringify(newZones));
+  const saveZones = (next: Zone[]) => {
+    setZones(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      /* storage unavailable */
+    }
   };
 
-  const filtered = zones.filter(z =>
-    z.name.toLowerCase().includes(search.toLowerCase()) || z.country.toLowerCase().includes(search.toLowerCase())
+  const q = search.toLowerCase();
+  const filtered = zones.filter(
+    (z) => z.name.toLowerCase().includes(q) || z.country.toLowerCase().includes(q) || z.cities.toLowerCase().includes(q)
   );
 
-  const [sorting, setSorting] = useState<SortingState>([]);
-
-  const zoneColumns = useMemo<ColumnDef<any>[]>(() => [
-    { accessorKey: 'name', header: 'Zone Name' },
-    { accessorKey: 'country', header: 'Country' },
-    { accessorKey: 'states', header: 'States' },
-    { accessorKey: 'cities', header: 'Cities' },
-    { accessorKey: 'pincodes', header: 'Pincodes' },
-    { accessorKey: 'status', header: 'Status' },
-  ], []);
-
-  const zoneTable = useReactTable({
-    data: filtered,
-    columns: zoneColumns,
-    state: { sorting },
-    onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageSize: 10 } },
-  });
-
-  const handleAdd = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editingZone) {
-      const updated = zones.map(z => z.id === editingZone.id ? { ...z, ...form } : z);
-      saveZones(updated);
-      setEditingZone(null);
-    } else {
-      saveZones([...zones, { id: String(Date.now()), ...form, status: true }]);
-    }
-    setForm({ name: '', country: 'India', states: '', cities: '', pincodes: '' });
-    setOpen(false);
+  const openCreate = () => {
+    setEditingZone(null);
+    setForm(emptyForm);
+    setOpen(true);
   };
-
-  const startEdit = (zone: any) => {
-    setEditingZone(zone);
-    setForm({
-      name: zone.name,
-      country: zone.country,
-      states: zone.states,
-      cities: zone.cities,
-      pincodes: zone.pincodes,
-    });
+  const startEdit = (z: Zone) => {
+    setEditingZone(z);
+    setForm({ name: z.name, country: z.country, states: z.states, cities: z.cities, pincodes: z.pincodes });
     setOpen(true);
   };
 
-  const handleToggle = (id: string) => {
-    saveZones(zones.map(z => z.id === id ? { ...z, status: !z.status } : z));
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingZone) saveZones(zones.map((z) => (z.id === editingZone.id ? { ...z, ...form } : z)));
+    else saveZones([...zones, { id: String(Date.now()), ...form, status: true }]);
+    setEditingZone(null);
+    setForm(emptyForm);
+    setOpen(false);
   };
 
-  const handleDelete = (id: string) => {
-    saveZones(zones.filter(z => z.id !== id));
+  const handleToggle = (id: string) => saveZones(zones.map((z) => (z.id === id ? { ...z, status: !z.status } : z)));
+  const handleDelete = (z: Zone) => {
+    if (confirm(`Delete "${z.name}"?`)) saveZones(zones.filter((x) => x.id !== z.id));
   };
+
+  const columns: ColumnDef<Zone>[] = [
+    {
+      accessorKey: 'name',
+      header: 'Zone',
+      cell: ({ row }) => (
+        <div className="flex items-center gap-2.5">
+          <span className="rounded-lg bg-teal-500/10 p-2 text-teal-700 dark:text-teal-300">
+            <Globe className="h-3.5 w-3.5" />
+          </span>
+          <div>
+            <p className="font-medium text-foreground">{row.original.name}</p>
+            <p className="text-[11px] text-muted-foreground">{row.original.country}</p>
+          </div>
+        </div>
+      ),
+    },
+    { accessorKey: 'states', header: 'States', enableSorting: false, cell: ({ row }) => <Chips value={row.original.states} max={4} /> },
+    { accessorKey: 'cities', header: 'Cities', enableSorting: false, cell: ({ row }) => <Chips value={row.original.cities} /> },
+    { accessorKey: 'pincodes', header: 'Pincodes', enableSorting: false, cell: ({ row }) => <Chips value={row.original.pincodes} max={2} mono /> },
+    {
+      accessorKey: 'status',
+      header: 'Active',
+      meta: { align: 'center' },
+      cell: ({ row }) => (
+        <Switch checked={row.original.status} onCheckedChange={() => handleToggle(row.original.id)} aria-label={`Enable ${row.original.name}`} />
+      ),
+    },
+    {
+      id: 'actions',
+      header: '',
+      meta: { align: 'right' },
+      cell: ({ row }) => (
+        <div className="flex justify-end gap-1">
+          <LButton size="sm" variant="ghost" onClick={() => startEdit(row.original)} aria-label={`Edit ${row.original.name}`}>
+            <Edit className="h-3.5 w-3.5" />
+          </LButton>
+          <LButton
+            size="sm"
+            variant="ghost"
+            onClick={() => handleDelete(row.original)}
+            aria-label={`Delete ${row.original.name}`}
+            className="text-rose-500 hover:bg-rose-500/10 hover:text-rose-600"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </LButton>
+        </div>
+      ),
+    },
+  ];
+
+  const active = zones.filter((z) => z.status).length;
+  const domestic = zones.filter((z) => z.country === 'India').length;
+
+  const fields: { key: keyof typeof emptyForm; label: string; placeholder: string; hint?: string; required?: boolean }[] = [
+    { key: 'name', label: 'Zone name', placeholder: 'e.g. Zone A — Metro', required: true },
+    { key: 'country', label: 'Country', placeholder: 'e.g. India' },
+    { key: 'states', label: 'States / regions', placeholder: 'e.g. MH, DL, KA', hint: 'Separate with commas' },
+    { key: 'cities', label: 'Cities', placeholder: 'e.g. Mumbai, Delhi', hint: 'Separate with commas' },
+    { key: 'pincodes', label: 'Pincodes', placeholder: 'e.g. 400001-400099', hint: 'Single codes or ranges, separated by commas' },
+  ];
 
   return (
-    <AdminLayout>
-      <div className="space-y-8 pb-12">
-        <PageHeader
-          titlePart1="Shipping"
-          titlePart2="Zones"
-          badgeText="Logistics Command Center"
-          subtitle="Define geographic zones for shipping rate assignments."
+    <ShippingPage
+      title="Shipping"
+      accent="Zones"
+      subtitle="Group regions together so they can share delivery rates."
+      actions={
+        <LButton onClick={openCreate}>
+          <Plus className="h-3.5 w-3.5" /> Add zone
+        </LButton>
+      }
+    >
+      <DataSourceNote kind="browser" />
 
-          actions={
-            <Button onClick={() => { setEditingZone(null); setForm({ name: '', country: 'India', states: '', cities: '', pincodes: '' }); setOpen(true); }} className="rounded-md gap-2 bg-primary text-white hover:bg-primary/95 shadow-sm shadow-[#14b8a6]/10 cursor-pointer">
-              <Plus className="h-4 w-4" /> Add Zone
-            </Button>
-          }
+      <StatGrid>
+        <StatTile label="Zones" value={zones.length} sub="Configured" icon={Globe} tone="slate" />
+        <StatTile label="Active" value={active} sub="Currently in use" icon={CheckCircle2} tone="teal" delay={0.05} />
+        <StatTile label="Inactive" value={zones.length - active} sub="Turned off" icon={XCircle} tone="rose" delay={0.1} />
+        <StatTile label="Domestic" value={domestic} sub={`${zones.length - domestic} international`} icon={MapPin} tone="cyan" delay={0.15} />
+      </StatGrid>
+
+      <Panel
+        title="All zones"
+        icon={Globe}
+        flush
+        delay={0.1}
+        actions={<SearchInput value={search} onChange={setSearch} placeholder="Search zones or cities…" />}
+      >
+        <DataTable
+          columns={columns}
+          data={filtered}
+          pageSize={10}
+          noun="zones"
+          getRowId={(z) => z.id}
+          rowClassName={(z) => (z.status ? undefined : 'opacity-60')}
+          empty={<EmptyState icon={Globe} title={search ? 'No matching zones' : 'No zones yet'} />}
         />
+      </Panel>
 
-        <AppDrawer
-          title={editingZone ? "Edit Shipping Zone" : "Add Shipping Zone"}
-          subtitle={editingZone ? "Modify geographic delivery zone parameters." : "Define a new geographic delivery zone."}
-          open={open}
-          onClose={(o) => { setOpen(o); if (!o) setEditingZone(null); }}
-          onSubmit={handleAdd}
-        >
-          <div className="space-y-6">
-            {[
-              { key: 'name', label: 'Zone Name *', placeholder: 'e.g. Zone A — Metro', required: true },
-              { key: 'country', label: 'Country', placeholder: 'e.g. India', required: false },
-              { key: 'states', label: 'States / Regions', placeholder: 'e.g. MH, DL, KA', required: false },
-              { key: 'cities', label: 'Cities', placeholder: 'e.g. Mumbai, Delhi', required: false },
-              { key: 'pincodes', label: 'Pin Codes', placeholder: 'e.g. 400001-400099', required: false },
-            ].map(f => (
-              <div key={f.key} className="space-y-3">
-                <Label className="text-sm font-semibold">{f.label}</Label>
-                <Input required={f.required} value={(form as Record<string, string>)[f.key]}
-                  onChange={e => setForm({ ...form, [f.key]: e.target.value })}
-                  placeholder={f.placeholder} className="h-11 rounded-lg" />
-              </div>
-            ))}
-          </div>
-        </AppDrawer>
-
-        <div className="relative max-w-sm group">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" />
-          <Input placeholder="Search zones..." value={search} onChange={e => setSearch(e.target.value)} className="pl-11 h-10 rounded-md border-border/60" />
-        </div>
-
-        <Card className="border-border/40 rounded-lg bg-card">
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader className="bg-muted/30">
-                  <TableRow>
-                    <TableHead className="text-xs font-bold uppercase tracking-wider">
-                      <Button variant="ghost" onClick={() => zoneTable.getColumn('name')?.toggleSorting(zoneTable.getColumn('name')?.getIsSorted() === 'asc')} className="p-0 font-bold hover:bg-transparent text-xs uppercase tracking-wider">
-                        Zone Name <ArrowUpDown className="ml-1 h-3 w-3" />
-                      </Button>
-                    </TableHead>
-                    <TableHead className="text-xs font-bold uppercase tracking-wider">Country</TableHead>
-                    <TableHead className="text-xs font-bold uppercase tracking-wider">States</TableHead>
-                    <TableHead className="text-xs font-bold uppercase tracking-wider">Cities</TableHead>
-                    <TableHead className="text-xs font-bold uppercase tracking-wider">Pincodes</TableHead>
-                    <TableHead className="text-xs font-bold uppercase tracking-wider">Status</TableHead>
-                    <TableHead className="text-xs font-bold uppercase tracking-wider"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {zoneTable.getRowModel().rows.length ? (
-                    zoneTable.getRowModel().rows.map((row) => {
-                    const z = row.original;
-                    return (
-                    <TableRow key={row.id} className="hover:bg-muted/10">
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Globe className="h-4 w-4 text-primary flex-shrink-0" />
-                          <span className="font-semibold text-sm">{z.name}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{z.country}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground max-w-[120px] truncate">{z.states}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground max-w-[140px] truncate">{z.cities}</TableCell>
-                      <TableCell className="text-xs font-mono text-muted-foreground/80 max-w-[140px] truncate">{z.pincodes}</TableCell>
-                      <TableCell>
-                        <Badge
-                          onClick={() => handleToggle(z.id)}
-                          className={`text-[10px] rounded-full px-2.5 border-transparent font-semibold cursor-pointer transition-all hover:scale-105 ${z.status ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-muted text-muted-foreground'}`}
-                        >
-                          {z.status ? 'Active' : 'Inactive'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-1">
-                          <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md hover:bg-muted/60" onClick={() => startEdit(z)}><Edit className="h-3.5 w-3.5" /></Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md hover:bg-rose-500/10 text-rose-500" onClick={() => handleDelete(z.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                    );
-                    })
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-center py-8 text-xs text-muted-foreground">No zones found</TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-              {filtered.length > 0 && (
-                <div className="flex items-center justify-between p-3 border-t border-border/30 bg-muted/10 text-xs">
-                  <span className="text-muted-foreground font-semibold">
-                    {zoneTable.getFilteredRowModel().rows.length} of {filtered.length} zones
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <Button variant="outline" size="icon" className="h-7 w-7 rounded-lg" onClick={() => zoneTable.previousPage()} disabled={!zoneTable.getCanPreviousPage()}>
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                    </Button>
-                    <span className="px-2 font-bold text-foreground text-[11px]">
-                      {zoneTable.getState().pagination.pageIndex + 1} / {zoneTable.getPageCount() || 1}
-                    </span>
-                    <Button variant="outline" size="icon" className="h-7 w-7 rounded-lg" onClick={() => zoneTable.nextPage()} disabled={!zoneTable.getCanNextPage()}>
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              )}
+      <FormSheet
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (!o) setEditingZone(null);
+        }}
+        title={editingZone ? 'Edit zone' : 'New zone'}
+        description="Regions that share delivery rates"
+        icon={Globe}
+        formId="zone-form"
+        submitLabel={editingZone ? 'Save changes' : 'Add zone'}
+      >
+        <form id="zone-form" onSubmit={handleSubmit} className="space-y-5">
+          {fields.map((f) => (
+            <Field key={f.key} label={f.label} htmlFor={f.key} hint={f.hint}>
+              <input
+                id={f.key}
+                required={f.required}
+                value={form[f.key]}
+                onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
+                placeholder={f.placeholder}
+                className={inputClass}
+              />
+            </Field>
+          ))}
+          {split(form.states).length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {split(form.states).map((s) => (
+                <Pill key={s} tone="teal">
+                  {s}
+                </Pill>
+              ))}
             </div>
-          </CardContent>
-        </Card>
-      </div>
-    </AdminLayout>
+          )}
+        </form>
+      </FormSheet>
+    </ShippingPage>
   );
 }

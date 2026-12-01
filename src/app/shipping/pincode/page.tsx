@@ -1,25 +1,26 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { AdminLayout } from '@/components/layout/admin-layout';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import {
-  useReactTable,
-  getCoreRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  ColumnDef,
-  SortingState,
-} from '@tanstack/react-table';
-import { Search, Upload, MapPin, CheckCircle2, XCircle, Filter, Trash2, Edit, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { PageHeader } from '@/components/layout/page-header';
-import { AppDrawer } from '@/components/ui/app-drawer';
-import { Label } from '@/components/ui/label';
+import { useState } from 'react';
 import { Switch } from '@/components/ui/switch';
+import { DataTable, type ColumnDef } from '@/components/ui/data-table';
+import { cn } from '@/lib/utils';
+import {
+  ShippingPage,
+  DataSourceNote,
+  StatGrid,
+  StatTile,
+  Panel,
+  LButton,
+  SearchInput,
+  EmptyState,
+  FormSheet,
+  FormSection,
+  Field,
+  ToggleRow,
+  inputClass,
+  type Message,
+} from '@/components/shipping/shipping-ui';
+import { MapPin, CheckCircle2, XCircle, Trash2, Edit, Banknote, Zap, Plus } from '@/components/icons/fa-icons';
 
 interface PincodeItem {
   pin: string;
@@ -30,6 +31,7 @@ interface PincodeItem {
   active: boolean;
 }
 
+// Example data — not connected to the server yet.
 const initialPincodes: PincodeItem[] = [
   { pin: '400001', city: 'Mumbai', state: 'MH', cod: true, express: true, active: true },
   { pin: '400002', city: 'Mumbai', state: 'MH', cod: true, express: true, active: true },
@@ -43,271 +45,221 @@ const initialPincodes: PincodeItem[] = [
   { pin: '800001', city: 'Patna', state: 'BR', cod: false, express: false, active: false },
 ];
 
-const Tick = ({ val }: { val: boolean }) =>
-  val ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <XCircle className="h-4 w-4 text-rose-400" />;
+const Yes = ({ val, label }: { val: boolean; label: string }) =>
+  val ? (
+    <CheckCircle2 className="mx-auto h-4 w-4 text-emerald-500" aria-label={`${label}: yes`} />
+  ) : (
+    <XCircle className="mx-auto h-4 w-4 text-muted-foreground/40" aria-label={`${label}: no`} />
+  );
+
+const emptyForm = { pin: '', city: '', state: '', cod: true, express: false, active: true };
 
 export default function PincodePage() {
   const [pincodesList, setPincodesList] = useState<PincodeItem[]>(initialPincodes);
   const [search, setSearch] = useState('');
   const [filterActive, setFilterActive] = useState<'all' | 'active' | 'inactive'>('all');
   const [open, setOpen] = useState(false);
-  const [editingPincode, setEditingPincode] = useState<PincodeItem | null>(null);
-  const [form, setForm] = useState({ pin: '', city: '', state: '', cod: true, express: false, active: true });
+  const [editing, setEditing] = useState<PincodeItem | null>(null);
+  const [form, setForm] = useState(emptyForm);
+  const [message, setMessage] = useState<Message>(null);
 
-  const handleOpenAdd = () => {
-    setEditingPincode(null);
-    setForm({ pin: '', city: '', state: '', cod: true, express: false, active: true });
+  const openCreate = () => {
+    setEditing(null);
+    setForm(emptyForm);
+    setMessage(null);
+    setOpen(true);
+  };
+  const openEdit = (p: PincodeItem) => {
+    setEditing(p);
+    setForm({ ...p });
+    setMessage(null);
     setOpen(true);
   };
 
-  const handleOpenEdit = (p: PincodeItem) => {
-    setEditingPincode(p);
-    setForm({ pin: p.pin, city: p.city, state: p.state, cod: p.cod, express: p.express, active: p.active });
-    setOpen(true);
-  };
-
-  const handleAddOrUpdate = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingPincode) {
-      setPincodesList(prev =>
-        prev.map(p =>
-          p.pin === editingPincode.pin
-            ? { ...p, city: form.city, state: form.state, cod: form.cod, express: form.express, active: form.active }
-            : p
-        )
-      );
+    if (!/^\d{6}$/.test(form.pin)) {
+      setMessage({ type: 'error', text: 'Enter a 6-digit pincode.' });
+      return;
+    }
+    if (editing) {
+      setPincodesList((prev) => prev.map((p) => (p.pin === editing.pin ? { ...form, pin: p.pin } : p)));
     } else {
-      // Avoid duplicate pincodes
-      if (pincodesList.some(p => p.pin === form.pin)) {
-        alert('Pincode already exists!');
+      if (pincodesList.some((p) => p.pin === form.pin)) {
+        setMessage({ type: 'error', text: `Pincode ${form.pin} is already in the list.` });
         return;
       }
-      setPincodesList(prev => [...prev, { ...form }]);
+      setPincodesList((prev) => [...prev, { ...form }]);
     }
     setOpen(false);
   };
 
-  const handleDelete = (pin: string) => {
-    setPincodesList(prev => prev.filter(p => p.pin !== pin));
+  const remove = (p: PincodeItem) => {
+    if (confirm(`Remove pincode ${p.pin}?`)) setPincodesList((prev) => prev.filter((x) => x.pin !== p.pin));
   };
+  const toggleActive = (pin: string) => setPincodesList((prev) => prev.map((p) => (p.pin === pin ? { ...p, active: !p.active } : p)));
 
-  const toggleActive = (pin: string) => {
-    setPincodesList(prev =>
-      prev.map(p => (p.pin === pin ? { ...p, active: !p.active } : p))
-    );
-  };
-
-  const filtered = pincodesList.filter(p => {
-    const matchSearch = p.pin.includes(search) || p.city.toLowerCase().includes(search.toLowerCase());
+  const q = search.trim().toLowerCase();
+  const filtered = pincodesList.filter((p) => {
+    const matchSearch = !q || p.pin.includes(q) || p.city.toLowerCase().includes(q) || p.state.toLowerCase().includes(q);
     const matchFilter = filterActive === 'all' || (filterActive === 'active' ? p.active : !p.active);
     return matchSearch && matchFilter;
   });
 
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const columns: ColumnDef<PincodeItem>[] = [
+    {
+      accessorKey: 'pin',
+      header: 'Pincode',
+      cell: ({ row }) => <span className="font-mono text-sm font-semibold text-foreground">{row.original.pin}</span>,
+    },
+    {
+      accessorKey: 'city',
+      header: 'City',
+      cell: ({ row }) => (
+        <div>
+          <p className="text-sm font-medium text-foreground">{row.original.city}</p>
+          <p className="text-[11px] text-muted-foreground">{row.original.state}</p>
+        </div>
+      ),
+    },
+    { accessorKey: 'cod', header: 'COD', meta: { align: 'center' }, cell: ({ row }) => <Yes val={row.original.cod} label="COD" /> },
+    { accessorKey: 'express', header: 'Express', meta: { align: 'center' }, cell: ({ row }) => <Yes val={row.original.express} label="Express" /> },
+    {
+      accessorKey: 'active',
+      header: 'Serviceable',
+      meta: { align: 'center' },
+      cell: ({ row }) => (
+        <Switch checked={row.original.active} onCheckedChange={() => toggleActive(row.original.pin)} aria-label={`Serviceable ${row.original.pin}`} />
+      ),
+    },
+    {
+      id: 'actions',
+      header: '',
+      meta: { align: 'right' },
+      cell: ({ row }) => (
+        <div className="flex justify-end gap-1">
+          <LButton size="sm" variant="ghost" onClick={() => openEdit(row.original)} aria-label={`Edit ${row.original.pin}`}>
+            <Edit className="h-3.5 w-3.5" />
+          </LButton>
+          <LButton
+            size="sm"
+            variant="ghost"
+            onClick={() => remove(row.original)}
+            aria-label={`Remove ${row.original.pin}`}
+            className="text-rose-500 hover:bg-rose-500/10 hover:text-rose-600"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </LButton>
+        </div>
+      ),
+    },
+  ];
 
-  const pincodeColumns = useMemo<ColumnDef<PincodeItem>[]>(() => [
-    { accessorKey: 'pin', header: 'Pincode' },
-    { accessorKey: 'city', header: 'City' },
-    { accessorKey: 'state', header: 'State' },
-    { accessorKey: 'cod', header: 'COD' },
-    { accessorKey: 'express', header: 'Express' },
-    { accessorKey: 'active', header: 'Status' },
-  ], []);
-
-  const pincodeTable = useReactTable({
-    data: filtered,
-    columns: pincodeColumns,
-    state: { sorting },
-    onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageSize: 10 } },
-  });
+  const total = pincodesList.length;
+  const activeN = pincodesList.filter((p) => p.active).length;
+  const codN = pincodesList.filter((p) => p.cod).length;
+  const expressN = pincodesList.filter((p) => p.express).length;
+  const pct = (n: number) => (total ? `${Math.round((n / total) * 100)}% of pincodes` : '—');
 
   return (
-    <AdminLayout>
-      <div className="space-y-8 pb-12">
-        <PageHeader
-          titlePart1="Shipping"
-          titlePart2="Pincode Serviceability"
-          badgeText="Logistics Command Center"
-          subtitle="Manage serviceable pincodes, COD, and express availability."
-          actions={
-            <div className="flex gap-2">
-              <Button variant="outline" className="rounded-md gap-2 text-sm border-border/60 cursor-pointer">
-                <Upload className="h-4 w-4" /> Upload CSV
-              </Button>
-              <Button onClick={handleOpenAdd} className="rounded-md gap-2 bg-primary text-white hover:bg-primary/95 shadow-sm shadow-[#14b8a6]/10 cursor-pointer">
-                <MapPin className="h-4 w-4" /> Add Pincode
-              </Button>
-            </div>
-          }
-        />
+    <ShippingPage
+      title="Pincode"
+      accent="Serviceability"
+      subtitle="Which pincodes you deliver to, and whether COD and express are available there."
+      actions={
+        <LButton onClick={openCreate}>
+          <Plus className="h-3.5 w-3.5" /> Add pincode
+        </LButton>
+      }
+    >
+      <DataSourceNote kind="sample" />
 
-        <AppDrawer
-          title={editingPincode ? 'Edit Pincode' : 'Add Pincode'}
-          subtitle={editingPincode ? 'Update shipping settings for this pincode.' : 'Add a new pincode to the service network.'}
-          open={open}
-          onClose={setOpen}
-          onSubmit={handleAddOrUpdate}
-        >
-          <div className="space-y-6">
-            <div className="space-y-3">
-              <Label className="text-sm font-semibold">Pincode *</Label>
-              <Input required disabled={!!editingPincode} value={form.pin} onChange={e => setForm({ ...form, pin: e.target.value })} placeholder="e.g. 400001" className="h-11 rounded-lg" />
-            </div>
-            <div className="space-y-3">
-              <Label className="text-sm font-semibold">City *</Label>
-              <Input required value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} placeholder="e.g. Mumbai" className="h-11 rounded-lg" />
-            </div>
-            <div className="space-y-3">
-              <Label className="text-sm font-semibold">State *</Label>
-              <Input required value={form.state} onChange={e => setForm({ ...form, state: e.target.value })} placeholder="e.g. MH" className="h-11 rounded-lg" />
-            </div>
-            <div className="flex items-center justify-between border-t border-border/30 pt-4">
-              <div className="space-y-0.5">
-                <Label className="text-sm font-semibold">Cash on Delivery (COD)</Label>
-                <p className="text-xs text-muted-foreground">Allow COD payments for this region</p>
-              </div>
-              <Switch checked={form.cod} onCheckedChange={checked => setForm({ ...form, cod: checked })} />
-            </div>
-            <div className="flex items-center justify-between border-t border-border/30 pt-4">
-              <div className="space-y-0.5">
-                <Label className="text-sm font-semibold">Express Delivery</Label>
-                <p className="text-xs text-muted-foreground">Support 1-2 day fast shipping</p>
-              </div>
-              <Switch checked={form.express} onCheckedChange={checked => setForm({ ...form, express: checked })} />
-            </div>
-            <div className="flex items-center justify-between border-t border-border/30 pt-4">
-              <div className="space-y-0.5">
-                <Label className="text-sm font-semibold">Active Status</Label>
-                <p className="text-xs text-muted-foreground">Enable or disable delivery routes</p>
-              </div>
-              <Switch checked={form.active} onCheckedChange={checked => setForm({ ...form, active: checked })} />
-            </div>
-          </div>
-        </AppDrawer>
+      <StatGrid>
+        <StatTile label="Pincodes" value={total} sub="In the list" icon={MapPin} tone="slate" />
+        <StatTile label="Serviceable" value={activeN} sub={pct(activeN)} icon={CheckCircle2} tone="teal" delay={0.05} />
+        <StatTile label="COD available" value={codN} sub={pct(codN)} icon={Banknote} tone="amber" delay={0.1} />
+        <StatTile label="Express available" value={expressN} sub={pct(expressN)} icon={Zap} tone="cyan" delay={0.15} />
+      </StatGrid>
 
-        {/* Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {[
-            { label: 'Total Pincodes', value: pincodesList.length, color: 'text-[#14b8a6]' },
-            { label: 'Active', value: pincodesList.filter(p => p.active).length, color: 'text-emerald-500' },
-            { label: 'COD Available', value: pincodesList.filter(p => p.cod).length, color: 'text-amber-500' },
-            { label: 'Express Available', value: pincodesList.filter(p => p.express).length, color: 'text-violet-500' },
-          ].map(s => (
-            <Card key={s.label} className="border-border/40 bg-card rounded-lg">
-              <CardContent className="p-4 text-center">
-                <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">{s.label}</p>
-                <p className={`text-2xl font-bold mt-1.5 ${s.color}`}>{s.value}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        {/* Filters */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1 max-w-sm group">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" />
-            <Input placeholder="Search pincode or city..." value={search} onChange={e => setSearch(e.target.value)} className="pl-11 h-10 rounded-md border-border/60" />
-          </div>
-          <div className="flex gap-2">
-            {(['all', 'active', 'inactive'] as const).map(f => (
-              <Button key={f} size="sm" variant={filterActive === f ? 'default' : 'outline'}
-                onClick={() => setFilterActive(f)}
-                className={`rounded-md capitalize text-xs ${filterActive === f ? 'bg-primary text-white' : 'border-border/60'}`}>
-                <Filter className="h-3 w-3 mr-1" />{f}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        <Card className="border-border/40 rounded-lg bg-card">
-          <CardHeader><CardTitle className="text-sm font-bold">Pincode List ({filtered.length})</CardTitle></CardHeader>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader className="bg-muted/30">
-                  <TableRow>
-                    <TableHead className="text-xs font-bold uppercase tracking-wider">
-                      <Button variant="ghost" onClick={() => pincodeTable.getColumn('pin')?.toggleSorting(pincodeTable.getColumn('pin')?.getIsSorted() === 'asc')} className="p-0 font-bold hover:bg-transparent text-xs uppercase tracking-wider">
-                        Pincode <ArrowUpDown className="ml-1 h-3 w-3" />
-                      </Button>
-                    </TableHead>
-                    <TableHead className="text-xs font-bold uppercase tracking-wider">
-                      <Button variant="ghost" onClick={() => pincodeTable.getColumn('city')?.toggleSorting(pincodeTable.getColumn('city')?.getIsSorted() === 'asc')} className="p-0 font-bold hover:bg-transparent text-xs uppercase tracking-wider">
-                        City <ArrowUpDown className="ml-1 h-3 w-3" />
-                      </Button>
-                    </TableHead>
-                    <TableHead className="text-xs font-bold uppercase tracking-wider">State</TableHead>
-                    <TableHead className="text-xs font-bold uppercase tracking-wider">COD</TableHead>
-                    <TableHead className="text-xs font-bold uppercase tracking-wider">Express</TableHead>
-                    <TableHead className="text-xs font-bold uppercase tracking-wider">Status</TableHead>
-                    <TableHead className="text-xs font-bold uppercase tracking-wider">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {pincodeTable.getRowModel().rows.length ? (
-                    pincodeTable.getRowModel().rows.map((row) => {
-                    const p = row.original;
-                    return (
-                    <TableRow key={row.id} className="hover:bg-muted/10">
-                      <TableCell className="font-mono font-bold text-sm text-[#14b8a6]">{p.pin}</TableCell>
-                      <TableCell className="text-sm font-semibold">{p.city}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{p.state}</TableCell>
-                      <TableCell><Tick val={p.cod} /></TableCell>
-                      <TableCell><Tick val={p.express} /></TableCell>
-                      <TableCell>
-                        <Badge className={`text-[10px] rounded-full px-2.5 border-transparent font-semibold ${p.active ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-muted text-muted-foreground'}`}>
-                          {p.active ? 'Active' : 'Inactive'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          <Button variant="ghost" size="sm" className="h-7 text-xs rounded-md" onClick={() => toggleActive(p.pin)}>
-                            {p.active ? 'Disable' : 'Enable'}
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md" onClick={() => handleOpenEdit(p)}>
-                            <Edit className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md text-rose-500 hover:bg-rose-500/10" onClick={() => handleDelete(p.pin)}>
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                    );
-                    })
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-center py-8 text-xs text-muted-foreground">No pincodes found</TableCell>
-                    </TableRow>
+      <Panel
+        title="Pincodes"
+        icon={MapPin}
+        flush
+        delay={0.1}
+        actions={
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <div role="tablist" aria-label="Filter" className="inline-flex rounded-full bg-muted p-1 text-xs">
+              {(['all', 'active', 'inactive'] as const).map((f) => (
+                <button
+                  key={f}
+                  role="tab"
+                  aria-selected={filterActive === f}
+                  onClick={() => setFilterActive(f)}
+                  className={cn(
+                    'cursor-pointer rounded-full px-3 py-1 font-semibold capitalize transition-all',
+                    filterActive === f ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                   )}
-                </TableBody>
-              </Table>
-              {filtered.length > 0 && (
-                <div className="flex items-center justify-between p-3 border-t border-border/30 bg-muted/10 text-xs">
-                  <span className="text-muted-foreground font-semibold">
-                    {pincodeTable.getFilteredRowModel().rows.length} of {filtered.length} pincodes
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <Button variant="outline" size="icon" className="h-7 w-7 rounded-lg" onClick={() => pincodeTable.previousPage()} disabled={!pincodeTable.getCanPreviousPage()}>
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                    </Button>
-                    <span className="px-2 font-bold text-foreground text-[11px]">
-                      {pincodeTable.getState().pagination.pageIndex + 1} / {pincodeTable.getPageCount() || 1}
-                    </span>
-                    <Button variant="outline" size="icon" className="h-7 w-7 rounded-lg" onClick={() => pincodeTable.nextPage()} disabled={!pincodeTable.getCanNextPage()}>
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              )}
+                >
+                  {f === 'active' ? 'Serviceable' : f === 'inactive' ? 'Not serviceable' : 'All'}
+                </button>
+              ))}
             </div>
-          </CardContent>
-        </Card>
-      </div>
-    </AdminLayout>
+            <SearchInput value={search} onChange={setSearch} placeholder="Pincode, city or state…" />
+          </div>
+        }
+      >
+        <DataTable
+          columns={columns}
+          data={filtered}
+          pageSize={10}
+          noun="pincodes"
+          getRowId={(p) => p.pin}
+          rowClassName={(p) => (p.active ? undefined : 'opacity-60')}
+          empty={<EmptyState icon={MapPin} title="No matching pincodes" />}
+        />
+      </Panel>
+
+      <FormSheet
+        open={open}
+        onOpenChange={setOpen}
+        title={editing ? `Edit ${editing.pin}` : 'Add pincode'}
+        description={editing ? `${editing.city}, ${editing.state}` : 'Add a pincode you deliver to'}
+        icon={MapPin}
+        formId="pincode-form"
+        submitLabel={editing ? 'Save changes' : 'Add pincode'}
+        message={message}
+      >
+        <form id="pincode-form" onSubmit={handleSubmit} className="space-y-6">
+          <FormSection title="Location" icon={MapPin}>
+            <Field label="Pincode" htmlFor="pin" hint={editing ? 'Pincode can’t be changed' : '6 digits'}>
+              <input
+                id="pin"
+                required
+                inputMode="numeric"
+                maxLength={6}
+                disabled={!!editing}
+                value={form.pin}
+                onChange={(e) => setForm({ ...form, pin: e.target.value.replace(/\D/g, '') })}
+                placeholder="400001"
+                className={cn(inputClass, 'font-mono disabled:opacity-60')}
+              />
+            </Field>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="City" htmlFor="city">
+                <input id="city" required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="Mumbai" className={inputClass} />
+              </Field>
+              <Field label="State" htmlFor="state">
+                <input id="state" required value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value.toUpperCase() })} placeholder="MH" className={inputClass} />
+              </Field>
+            </div>
+          </FormSection>
+          <FormSection title="Availability" icon={CheckCircle2}>
+            <ToggleRow label="Serviceable" description="We deliver to this pincode" checked={form.active} onChange={(v) => setForm({ ...form, active: v })} />
+            <ToggleRow label="Cash on delivery" description="Customers here can pay on delivery" checked={form.cod} onChange={(v) => setForm({ ...form, cod: v })} />
+            <ToggleRow label="Express delivery" description="1–2 day delivery available" checked={form.express} onChange={(v) => setForm({ ...form, express: v })} />
+          </FormSection>
+        </form>
+      </FormSheet>
+    </ShippingPage>
   );
 }

@@ -52,6 +52,26 @@ export default function DeleteAccountPage() {
           </p>
         </section>
 
+        <section className="mt-9" aria-labelledby="partial-data-request">
+          <h2 id="partial-data-request" className="text-xl font-bold">
+            Request deletion of specific data
+          </h2>
+          <p className="mt-3 leading-7 text-slate-600 dark:text-zinc-300">
+            You can ask us to delete selected personal data without closing your
+            account. Email us with the subject{' '}
+            <strong>Data deletion request – FCI Seller</strong>, identify the email
+            address or phone number registered to your account, and describe the
+            data you want deleted. We will verify the request and tell you if any
+            data must be retained for a legal or accounting requirement.
+          </p>
+          <a
+            className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg border border-teal-700 px-5 py-3 font-bold text-teal-800 transition hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 dark:text-teal-300 dark:hover:bg-zinc-800"
+            href="mailto:fashioncityinidia18@gmail.com?subject=Data%20deletion%20request%20-%20FCI%20Seller&body=Please%20delete%20the%20following%20data%20from%20my%20FCI%20Seller%20account%20without%20deleting%20my%20account.%0A%0ARegistered%20email%3A%20%0ARegistered%20phone%20(with%20country%20code)%3A%20%0AData%20I%20want%20deleted%3A%20"
+          >
+            Email a data deletion request
+          </a>
+        </section>
+
         <section className="mt-9" aria-labelledby="data-deleted">
           <h2 id="data-deleted" className="text-xl font-bold">Data deleted</h2>
           <p className="mt-3 leading-7 text-slate-600 dark:text-zinc-300">

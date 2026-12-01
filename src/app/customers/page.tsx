@@ -65,7 +65,7 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
 import { toast } from '@/components/ui/toast';
 import { AnimatePresence, motion } from 'framer-motion';
 
@@ -92,8 +92,8 @@ function normalizeCustomer(raw: any) {
 }
 
 const customerGradients = [
-  'from-pink-400 to-rose-500 text-white shadow-pink-500/10',
-  'from-purple-400 to-indigo-500 text-white shadow-purple-500/10',
+  'from-sky-400 to-rose-500 text-white shadow-sky-500/10',
+  'from-teal-400 to-indigo-500 text-white shadow-teal-500/10',
   'from-blue-400 to-cyan-500 text-white shadow-blue-500/10',
   'from-emerald-400 to-teal-500 text-white shadow-emerald-500/10',
   'from-amber-400 to-orange-500 text-white shadow-amber-500/10',
@@ -301,7 +301,7 @@ export default function CustomersPage() {
                   <p className="text-2xl font-bold text-foreground mt-2">${stats.totalVolume.toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
                   <p className="text-xs text-muted-foreground mt-1">Aggregated customer lifetime spend</p>
                 </div>
-                <div className="p-2.5 rounded-lg bg-violet-500/10 text-violet-500">
+                <div className="p-2.5 rounded-lg bg-teal-500/10 text-teal-500">
                   <DollarSign className="h-5 w-5" />
                 </div>
               </div>
@@ -659,7 +659,7 @@ export default function CustomersPage() {
 
                 {/* Content */}
                 <ScrollArea className="flex-1 p-6 space-y-6 h-full overflow-y-auto">
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <Card className="border-border/30 bg-muted/10 shadow-sm rounded-lg">
                       <CardContent className="p-4 text-center sm:text-left">
                         <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center justify-center sm:justify-start gap-1">

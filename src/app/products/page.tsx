@@ -75,7 +75,7 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight
-} from 'lucide-react';
+} from '@/components/icons/fa-icons';
 import { AnimatePresence, motion } from 'framer-motion';
 
 function generatePageNumbers(current: number, total: number): (number | string)[] {
@@ -988,8 +988,8 @@ export default function ProductsPage() {
       hash = name.charCodeAt(i) + ((hash << 5) - hash);
     }
     const gradients = [
-      'from-pink-400/20 to-rose-500/20 text-rose-500',
-      'from-purple-400/20 to-indigo-500/20 text-indigo-500',
+      'from-sky-400/20 to-rose-500/20 text-rose-500',
+      'from-teal-400/20 to-indigo-500/20 text-indigo-500',
       'from-blue-400/20 to-cyan-500/20 text-cyan-500',
       'from-emerald-400/20 to-teal-500/20 text-teal-500',
       'from-amber-400/20 to-orange-500/20 text-orange-500',
@@ -1035,7 +1035,7 @@ export default function ProductsPage() {
             href="/colors-sizes"
             className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all"
           >
-            <Palette className="h-4 w-4 text-purple-500" />
+            <Palette className="h-4 w-4 text-teal-500" />
             Colors & Sizes
           </Link>
         </div>
@@ -1095,7 +1095,7 @@ export default function ProductsPage() {
                   <p className="text-2xl font-bold text-foreground mt-2">{stats.featuredCount} Showcased</p>
                   <p className="text-xs text-muted-foreground mt-1">Highlighted on storefront banners</p>
                 </div>
-                <div className="p-2.5 rounded-lg bg-purple-500/10 text-purple-500">
+                <div className="p-2.5 rounded-lg bg-teal-500/10 text-teal-500">
                   <Star className="h-5 w-5" />
                 </div>
               </div>
@@ -1470,7 +1470,7 @@ export default function ProductsPage() {
                           <TableCell className="py-4">
                             <div className="flex gap-1">
                               {product.isFeatured && (
-                                <Badge variant="outline" className="text-[9px] font-bold uppercase tracking-wider text-purple-500 border-purple-500/20 bg-purple-500/5">Featured</Badge>
+                                <Badge variant="outline" className="text-[9px] font-bold uppercase tracking-wider text-teal-500 border-teal-500/20 bg-teal-500/5">Featured</Badge>
                               )}
                               {product.isTrending && (
                                 <Badge variant="outline" className="text-[9px] font-bold uppercase tracking-wider text-cyan-500 border-cyan-500/20 bg-cyan-500/5">Trending</Badge>
@@ -1696,7 +1696,7 @@ export default function ProductsPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1.5">
                     <Label htmlFor="price" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Price (₹)</Label>
                     <Input
@@ -2021,7 +2021,7 @@ export default function ProductsPage() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="status" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Publishing Status</Label>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {[
                       { value: 'PUBLISHED', label: 'Published', color: 'text-emerald-600', bg: 'bg-emerald-500/10 border-emerald-500/40' },
                       { value: 'DRAFT',     label: 'Draft',     color: 'text-amber-600',   bg: 'bg-amber-500/10 border-amber-500/40' },
@@ -2304,7 +2304,7 @@ export default function ProductsPage() {
                       </div>
 
                       {/* Pricing, Margin & Stock */}
-                      <div className="grid grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="space-y-1">
                           <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Price (₹)</Label>
                           <Input type="number" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} className="h-9 rounded-lg border-border/50 bg-background font-mono text-xs focus:border-primary" />
@@ -2459,7 +2459,7 @@ export default function ProductsPage() {
                           </select>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-3 pt-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                           <div className="space-y-1">
                             <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Tax Type</Label>
                             <select
@@ -2502,8 +2502,8 @@ export default function ProductsPage() {
                         <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Storefront Highlights</Label>
                         <div className="grid grid-cols-2 gap-2 text-xs">
                           <label className="flex items-center gap-1.5 p-2.5 rounded-lg border border-border/40 bg-background cursor-pointer">
-                            <input type="checkbox" checked={editIsFeatured} onChange={e => setEditIsFeatured(e.target.checked)} className="rounded text-purple-600" />
-                            <span className="font-semibold text-purple-600">Featured</span>
+                            <input type="checkbox" checked={editIsFeatured} onChange={e => setEditIsFeatured(e.target.checked)} className="rounded text-teal-600" />
+                            <span className="font-semibold text-teal-600">Featured</span>
                           </label>
                           <label className="flex items-center gap-1.5 p-2.5 rounded-lg border border-border/40 bg-background cursor-pointer">
                             <input type="checkbox" checked={editIsTrending} onChange={e => setEditIsTrending(e.target.checked)} className="rounded text-cyan-600" />
@@ -2523,7 +2523,7 @@ export default function ProductsPage() {
                       {/* Publishing Status */}
                       <div className="space-y-1.5">
                         <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Publishing Status</Label>
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           {[
                             { value: 'PUBLISHED', label: '✓ Published', color: 'text-emerald-600', bg: 'bg-emerald-500/10 border-emerald-500/40' },
                             { value: 'DRAFT',     label: '◌ Draft',     color: 'text-amber-600',   bg: 'bg-amber-500/10 border-amber-500/40' },
@@ -2705,7 +2705,7 @@ export default function ProductsPage() {
                         <div className="flex items-center gap-2 flex-wrap p-3 rounded-lg border border-border/30 bg-muted/5">
                           <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Active Badges:</span>
                           {selectedProduct.isFeatured && (
-                            <Badge variant="outline" className="text-xs font-bold uppercase tracking-wider text-purple-600 border-purple-500/30 bg-purple-500/10 px-2.5 py-0.5">Featured</Badge>
+                            <Badge variant="outline" className="text-xs font-bold uppercase tracking-wider text-teal-600 border-teal-500/30 bg-teal-500/10 px-2.5 py-0.5">Featured</Badge>
                           )}
                           {selectedProduct.isTrending && (
                             <Badge variant="outline" className="text-xs font-bold uppercase tracking-wider text-cyan-600 border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5">Trending</Badge>

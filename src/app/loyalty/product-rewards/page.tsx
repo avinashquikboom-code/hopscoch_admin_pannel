@@ -1,67 +1,54 @@
 'use client';
+/* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/exhaustive-deps, @next/next/no-img-element */
 
 import { useState, useEffect, useMemo } from 'react';
-import { AdminLayout } from '@/components/layout/admin-layout';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import { Badge } from '@/components/ui/badge';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
 import {
   useReactTable,
   getCoreRowModel,
   getPaginationRowModel,
   getSortedRowModel,
-  flexRender,
   ColumnDef,
   SortingState,
 } from '@tanstack/react-table';
 import { API_BASE, getImageUrl } from '@/lib/api';
 import {
-  Package,
-  Edit,
-  Search,
-  Save,
-  CheckCircle2,
-  AlertCircle,
-  ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
-  Sparkles,
-  ShieldCheck,
-} from 'lucide-react';
-import { PageHeader } from '@/components/layout/page-header';
+  LoyaltyPage,
+  Panel,
+  StatTile,
+  StatGrid,
+  DataTable,
+  SortHeader,
+  SearchInput,
+  EmptyState,
+  FormSheet,
+  FormSection,
+  Field,
+  ToggleRow,
+  Pill,
+  LButton,
+  inputClass,
+  inr,
+  type Message,
+} from '@/components/loyalty/loyalty-ui';
+import { Package, Edit, Sparkles, ShieldCheck, Calendar, Coins, XCircle } from '@/components/icons/fa-icons';
+
+const authHeader = () => ({
+  Authorization: `Bearer ${
+    localStorage.getItem('auth_token') || localStorage.getItem('token') || localStorage.getItem('admin_token') || ''
+  }`,
+});
 
 export default function ProductRewardsPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [selectedProduct, setSelectedProduct] = useState<any | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
+  const [message, setMessage] = useState<Message>(null);
   const [sorting, setSorting] = useState<SortingState>([]);
-  const [pagination, setPagination] = useState({
-    pageIndex: 0,
-    pageSize: 10,
-  });
+  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 });
 
   const [editForm, setEditForm] = useState({
     enableReward: true,
@@ -75,19 +62,25 @@ export default function ProductRewardsPage() {
     campaignReward: 0,
     rewardExpiryDate: '',
   });
+  const setFormState = (key: string, val: any) => setEditForm((prev) => ({ ...prev, [key]: val }));
+
+  // Debounce search so we don't hit the API on every keystroke
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearch(searchInput);
+      setPagination((p) => ({ ...p, pageIndex: 0 }));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
 
   const fetchProducts = async () => {
     setLoading(true);
     try {
       const res = await fetch(`${API_BASE}/loyalty/admin/product-rewards?search=${encodeURIComponent(search)}`, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('auth_token') || localStorage.getItem('token') || localStorage.getItem('admin_token') || ''}`,
-        },
+        headers: authHeader(),
       });
       const json = await res.json();
-      if (json.success) {
-        setProducts(json.data.products || []);
-      }
+      if (json.success) setProducts(json.data.products || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -125,15 +118,12 @@ export default function ProductRewardsPage() {
     try {
       const res = await fetch(`${API_BASE}/loyalty/admin/product-rewards/${selectedProduct.id}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('auth_token') || localStorage.getItem('token') || localStorage.getItem('admin_token') || ''}`,
-        },
+        headers: { 'Content-Type': 'application/json', ...authHeader() },
         body: JSON.stringify(editForm),
       });
       const json = await res.json();
       if (json.success) {
-        setMessage({ type: 'success', text: 'Product reward rule updated successfully!' });
+        setMessage({ type: 'success', text: 'Product reward rule saved.' });
         fetchProducts();
       } else {
         setMessage({ type: 'error', text: json.message || 'Failed to update product rule' });
@@ -145,103 +135,48 @@ export default function ProductRewardsPage() {
     }
   };
 
-  const setFormState = (key: string, val: any) => {
-    setEditForm((prev) => ({ ...prev, [key]: val }));
-  };
-
   const columns = useMemo<ColumnDef<any>[]>(
     () => [
       {
         accessorKey: 'name',
-        header: ({ column }) => (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-            className="p-0 hover:bg-transparent font-bold text-xs flex items-center gap-1"
-          >
-            Product
-            <ArrowUpDown className="h-3 w-3 text-muted-foreground" />
-          </Button>
-        ),
+        header: ({ column }) => <SortHeader column={column} label="Product" />,
         cell: ({ row }) => {
           const p = row.original;
           return (
             <div className="flex items-center gap-3">
-              {p.thumbnailUrl ? (
-                <img src={getImageUrl(p.thumbnailUrl)} alt="" className="h-9 w-9 rounded-lg object-cover border border-border/50 shrink-0" />
-              ) : (
-                <div className="h-9 w-9 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-600 flex items-center justify-center font-bold text-xs shrink-0">
-                  P
-                </div>
-              )}
-              <div>
-                <div className="text-foreground font-bold text-xs">{p.name}</div>
-                <div className="text-[10px] text-muted-foreground">ID: #{p.id}</div>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted text-muted-foreground">
+                {p.thumbnailUrl ? (
+                  <img src={getImageUrl(p.thumbnailUrl)} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <Package className="h-4 w-4" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="max-w-[220px] truncate text-sm font-medium text-foreground">{p.name}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  #{p.id} · {p.category?.name || 'Uncategorized'}
+                </p>
               </div>
             </div>
           );
         },
       },
       {
-        id: 'category',
-        header: 'Category',
-        cell: ({ row }) => (
-          <span className="text-xs font-medium text-muted-foreground">
-            {row.original.category?.name || 'Uncategorized'}
-          </span>
-        ),
-      },
-      {
         accessorKey: 'basePrice',
-        header: ({ column }) => (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-            className="p-0 hover:bg-transparent font-bold text-xs flex items-center gap-1"
-          >
-            Price (₹)
-            <ArrowUpDown className="h-3 w-3 text-muted-foreground" />
-          </Button>
-        ),
-        cell: ({ row }) => (
-          <span className="text-xs font-bold">
-            ₹{Number(row.original.basePrice || 0).toLocaleString('en-IN')}
-          </span>
-        ),
+        header: ({ column }) => <SortHeader column={column} label="Price" />,
+        cell: ({ row }) => <span className="tabular-nums text-foreground">{inr(row.original.basePrice, 0)}</span>,
       },
       {
         accessorKey: 'rewardPoints',
-        header: ({ column }) => (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-            className="p-0 hover:bg-transparent font-bold text-xs flex items-center gap-1"
-          >
-            Reward Earned
-            <ArrowUpDown className="h-3 w-3 text-muted-foreground" />
-          </Button>
-        ),
-        cell: ({ row }) => (
-          <Badge className="bg-amber-500/15 text-amber-600 hover:bg-amber-500/20 border-amber-500/30 font-bold">
-            {row.original.rewardPoints || 0} Pts
-          </Badge>
-        ),
+        header: ({ column }) => <SortHeader column={column} label="Earns" />,
+        cell: ({ row }) => <Pill tone="amber">{Number(row.original.rewardPoints || 0).toLocaleString()} pts</Pill>,
       },
       {
         accessorKey: 'maxRedeemablePoints',
-        header: ({ column }) => (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-            className="p-0 hover:bg-transparent font-bold text-xs flex items-center gap-1"
-          >
-            Max Redeemable
-            <ArrowUpDown className="h-3 w-3 text-muted-foreground" />
-          </Button>
-        ),
+        header: ({ column }) => <SortHeader column={column} label="Max redeem" />,
         cell: ({ row }) => (
-          <span className="text-xs font-semibold text-purple-600">
-            {row.original.maxRedeemablePoints || 0} Pts
+          <span className="tabular-nums text-muted-foreground">
+            {Number(row.original.maxRedeemablePoints || 0).toLocaleString()} pts
           </span>
         ),
       },
@@ -249,39 +184,31 @@ export default function ProductRewardsPage() {
         accessorKey: 'rewardMultiplier',
         header: 'Multiplier',
         cell: ({ row }) => (
-          <span className="text-xs font-semibold text-teal-600">
-            {row.original.rewardMultiplier ? `${row.original.rewardMultiplier}x` : '1.0x'}
-          </span>
+          <span className="font-medium tabular-nums text-foreground">{Number(row.original.rewardMultiplier || 1).toFixed(1)}×</span>
         ),
       },
       {
         id: 'overrideStatus',
-        header: 'Override Mode',
-        cell: ({ row }) => (
-          row.original.overrideGlobalReward ? (
-            <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30 font-bold text-[11px]">
-              Active Override
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="bg-muted text-muted-foreground text-[11px]">
-              Global Default
-            </Badge>
-          )
-        ),
+        header: 'Rule',
+        cell: ({ row }) => {
+          const p = row.original;
+          return (
+            <div className="flex flex-wrap gap-1">
+              {p.overrideGlobalReward ? <Pill tone="teal">Custom</Pill> : <Pill>Default</Pill>}
+              {p.allowRewardEarning === false && <Pill tone="rose">No earning</Pill>}
+              {p.allowRewardRedemption === false && <Pill tone="rose">No redeeming</Pill>}
+            </div>
+          );
+        },
       },
       {
         id: 'actions',
-        header: () => <div className="text-right">Actions</div>,
+        header: () => <span className="sr-only">Actions</span>,
         cell: ({ row }) => (
           <div className="text-right">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => openEdit(row.original)}
-              className="h-8 text-xs font-semibold border-amber-500/30 text-amber-600 hover:bg-amber-500/10"
-            >
-              <Edit className="mr-1 h-3.5 w-3.5" /> Edit Rule
-            </Button>
+            <LButton size="sm" variant="secondary" onClick={() => openEdit(row.original)}>
+              <Edit className="h-3 w-3" /> Edit
+            </LButton>
           </div>
         ),
       },
@@ -292,10 +219,7 @@ export default function ProductRewardsPage() {
   const table = useReactTable({
     data: products,
     columns,
-    state: {
-      sorting,
-      pagination,
-    },
+    state: { sorting, pagination },
     onSortingChange: setSorting,
     onPaginationChange: setPagination,
     getCoreRowModel: getCoreRowModel(),
@@ -303,258 +227,119 @@ export default function ProductRewardsPage() {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
+  const customCount = products.filter((p) => p.overrideGlobalReward).length;
+  const noEarnCount = products.filter((p) => p.allowRewardEarning === false).length;
+  const noRedeemCount = products.filter((p) => p.allowRewardRedemption === false).length;
+
   return (
-    <AdminLayout>
-      <div className="space-y-8 p-6 max-w-[1400px] mx-auto">
-        <PageHeader
-          titlePart1="Product Reward"
-          titlePart2="Override Matrix"
-          badgeText="TIER 1 PRIORITY RULE"
-          subtitle="Configure explicit reward points, max redemption limits, multipliers, and earning toggles for individual products."
-          icon={<Package className="h-8 w-8 text-amber-500" />}
+    <LoyaltyPage
+      title="Product"
+      accent="Rewards"
+      badge="Priority 1 rules"
+      subtitle="Set rewards for individual products. These win over category and global rules."
+    >
+      <StatGrid>
+        <StatTile label="Products" value={products.length.toLocaleString()} sub={search ? `Matching “${search}”` : 'In catalog'} icon={Package} tone="slate" loading={loading && !products.length} />
+        <StatTile label="With custom rule" value={customCount.toLocaleString()} sub="Override the defaults" icon={Sparkles} tone="teal" loading={loading && !products.length} delay={0.05} />
+        <StatTile label="Earning off" value={noEarnCount.toLocaleString()} sub="Don’t earn points" icon={Coins} tone="amber" loading={loading && !products.length} delay={0.1} />
+        <StatTile label="Redeeming off" value={noRedeemCount.toLocaleString()} sub="Points can’t be used" icon={XCircle} tone="rose" loading={loading && !products.length} delay={0.15} />
+      </StatGrid>
+
+      <Panel
+        title="Product rules"
+        description="Click Edit to set a product's own reward"
+        icon={Package}
+        flush
+        delay={0.1}
+        actions={<SearchInput value={searchInput} onChange={setSearchInput} placeholder="Search products…" />}
+      >
+        <DataTable
+          table={table}
+          loading={loading && !products.length}
+          noun="products"
+          pageSizes={[10, 20, 50, 100]}
+          empty={<EmptyState icon={Package} title={search ? 'No matching products' : 'No products found'} />}
         />
+      </Panel>
 
-        <Card className="border-border/60 shadow-sm">
-          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/40 pb-4 gap-4">
-            <div>
-              <CardTitle className="text-base font-bold flex items-center gap-2">
-                <Package className="h-5 w-5 text-amber-500" /> Catalog Product Rules
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Search, sort, and customize points rules for individual inventory items.
-              </CardDescription>
+      <FormSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        title="Edit product reward"
+        description={selectedProduct ? `${selectedProduct.name} · #${selectedProduct.id}` : undefined}
+        icon={Package}
+        formId="product-reward-form"
+        submitLabel="Save rule"
+        saving={saving}
+        message={message}
+      >
+        <form id="product-reward-form" onSubmit={handleSave} className="space-y-6">
+          <ToggleRow
+            label="Use a custom rule for this product"
+            description="When off, category and global rules apply"
+            checked={editForm.overrideGlobalReward}
+            onChange={(v) => setFormState('overrideGlobalReward', v)}
+          />
+
+          <FormSection title="Points" icon={Sparkles}>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Points earned" htmlFor="rewardPoints" hint="Per item bought">
+                <input
+                  id="rewardPoints"
+                  type="number"
+                  value={editForm.rewardPoints}
+                  onChange={(e) => setFormState('rewardPoints', Number(e.target.value))}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Multiplier" htmlFor="rewardMultiplier" hint="2.0 = double points">
+                <input
+                  id="rewardMultiplier"
+                  type="number"
+                  step="0.1"
+                  value={editForm.rewardMultiplier}
+                  onChange={(e) => setFormState('rewardMultiplier', Number(e.target.value))}
+                  className={inputClass}
+                />
+              </Field>
             </div>
-            <div className="relative w-full sm:w-72">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search products by name..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 h-10 text-xs bg-card border-border/80"
+            <Field label="Max points redeemable" htmlFor="maxRedeemablePoints" hint="On one purchase of this product">
+              <input
+                id="maxRedeemablePoints"
+                type="number"
+                value={editForm.maxRedeemablePoints}
+                onChange={(e) => setFormState('maxRedeemablePoints', Number(e.target.value))}
+                className={inputClass}
               />
-            </div>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                {table.getHeaderGroups().map((headerGroup) => (
-                  <TableRow key={headerGroup.id} className="bg-muted/30 hover:bg-muted/30">
-                    {headerGroup.headers.map((header) => (
-                      <TableHead key={header.id} className="font-bold text-xs">
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(header.column.columnDef.header, header.getContext())}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableHeader>
-              <TableBody>
-                {table.getRowModel().rows.length > 0 ? (
-                  table.getRowModel().rows.map((row) => (
-                    <TableRow key={row.id} className="hover:bg-muted/40 transition-colors">
-                      {row.getVisibleCells().map((cell) => (
-                        <TableCell key={cell.id}>
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={columns.length} className="text-center py-8 text-muted-foreground text-xs">
-                      {loading ? 'Loading catalog products...' : 'No products found.'}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+            </Field>
+          </FormSection>
 
-            {/* TanStack Table Pagination Controls */}
-            {products.length > 0 && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 border-t border-border/40 text-xs">
-                <div className="text-muted-foreground">
-                  Page <span className="font-bold text-foreground">{table.getState().pagination.pageIndex + 1}</span> of{' '}
-                  <span className="font-bold text-foreground">{table.getPageCount() || 1}</span> ({products.length} total products)
-                </div>
-                <div className="flex items-center gap-2">
-                  <select
-                    value={table.getState().pagination.pageSize}
-                    onChange={(e) => table.setPageSize(Number(e.target.value))}
-                    className="h-8 rounded-md border border-border/80 bg-card px-2 text-xs font-semibold text-foreground focus:outline-none cursor-pointer"
-                  >
-                    {[10, 20, 50, 100].map((size) => (
-                      <option key={size} value={size}>
-                        Show {size} per page
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => table.previousPage()}
-                    disabled={!table.getCanPreviousPage()}
-                    className="h-8 w-8 p-0"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => table.nextPage()}
-                    disabled={!table.getCanNextPage()}
-                    className="h-8 w-8 p-0"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+          <FormSection title="Permissions" icon={ShieldCheck}>
+            <ToggleRow
+              label="Customers earn points"
+              checked={editForm.allowRewardEarning}
+              onChange={(v) => setFormState('allowRewardEarning', v)}
+            />
+            <ToggleRow
+              label="Customers can pay with points"
+              checked={editForm.allowRewardRedemption}
+              onChange={(v) => setFormState('allowRewardRedemption', v)}
+            />
+          </FormSection>
 
-        {/* Slide-Over Editor Sheet */}
-        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-          <SheetContent className="sm:max-w-lg w-full bg-card/95 backdrop-blur-2xl border-l border-border/40 shadow-2xl p-0 overflow-y-auto flex flex-col">
-            {/* Header Banner */}
-            <SheetHeader className="relative overflow-hidden bg-gradient-to-r from-amber-500/20 via-purple-600/15 to-amber-600/20 p-6 pr-12 border-b border-border/60 text-left space-y-0">
-              <div className="flex items-center gap-3.5">
-                <div className="h-12 w-12 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-500 flex items-center justify-center shrink-0 shadow-md">
-                  <Package className="h-6 w-6" />
-                </div>
-                <div>
-                  <SheetTitle className="text-xl font-extrabold text-foreground tracking-tight">
-                    Edit Product Reward Rule
-                  </SheetTitle>
-                  <SheetDescription className="text-xs font-bold text-amber-600 dark:text-amber-400 mt-1">
-                    {selectedProduct?.name} <span className="text-muted-foreground font-normal">(ID: #{selectedProduct?.id})</span>
-                  </SheetDescription>
-                </div>
-              </div>
-            </SheetHeader>
-
-            {/* Form Body */}
-            <div className="p-6 space-y-5 flex-1">
-              {message && (
-                <div
-                  className={`p-4 rounded-xl flex items-center gap-3 text-xs font-semibold shadow-sm ${
-                    message.type === 'success' ? 'bg-emerald-500/15 text-emerald-600 border border-emerald-500/30' : 'bg-red-500/15 text-red-600 border border-red-500/30'
-                  }`}
-                >
-                  {message.type === 'success' ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
-                  {message.text}
-                </div>
-              )}
-
-              <form id="product-reward-form" onSubmit={handleSave} className="space-y-5">
-                {/* Override Toggle Box */}
-                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-4 shadow-sm">
-                  <div>
-                    <Label className="font-extrabold text-xs text-foreground">Enable Priority Override</Label>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">Overrides global & category point rules specifically for this product.</p>
-                  </div>
-                  <Switch
-                    checked={editForm.overrideGlobalReward}
-                    onCheckedChange={(val) => setFormState('overrideGlobalReward', val)}
-                  />
-                </div>
-
-                {/* Points Configuration Card */}
-                <div className="p-4 rounded-2xl bg-muted/20 border border-border/50 space-y-4">
-                  <div className="text-xs font-bold text-foreground flex items-center gap-1.5 border-b border-border/40 pb-2">
-                    <Sparkles className="h-4 w-4 text-amber-500" /> Reward Points Parameters
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold">Reward Points Earned</Label>
-                    <Input
-                      type="number"
-                      value={editForm.rewardPoints}
-                      onChange={(e) => setFormState('rewardPoints', Number(e.target.value))}
-                      className="bg-card/80 border-border/80 font-semibold h-10 rounded-xl focus:border-amber-500"
-                    />
-                    <p className="text-[11px] text-muted-foreground">Fixed reward points customer earns per item purchase</p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold">Maximum Redeemable Points</Label>
-                    <Input
-                      type="number"
-                      value={editForm.maxRedeemablePoints}
-                      onChange={(e) => setFormState('maxRedeemablePoints', Number(e.target.value))}
-                      className="bg-card/80 border-border/80 font-semibold h-10 rounded-xl focus:border-purple-500"
-                    />
-                    <p className="text-[11px] text-muted-foreground">Max points customer can redeem on single product checkout</p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold">Reward Multiplier</Label>
-                    <Input
-                      type="number"
-                      step="0.1"
-                      value={editForm.rewardMultiplier}
-                      onChange={(e) => setFormState('rewardMultiplier', Number(e.target.value))}
-                      className="bg-card/80 border-border/80 font-semibold h-10 rounded-xl focus:border-teal-500"
-                    />
-                    <p className="text-[11px] text-muted-foreground">Multiplier boost (e.g. 2.0 = 2x Double Points)</p>
-                  </div>
-                </div>
-
-                {/* Permission Toggles Card */}
-                <div className="p-4 rounded-2xl bg-muted/20 border border-border/50 space-y-3.5">
-                  <div className="text-xs font-bold text-foreground flex items-center gap-1.5 border-b border-border/40 pb-2">
-                    <ShieldCheck className="h-4 w-4 text-emerald-500" /> Policy & Permission Controls
-                  </div>
-
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-card/60 border border-border/40">
-                    <div>
-                      <Label className="font-bold text-xs">Allow Earning Points</Label>
-                      <p className="text-[10px] text-muted-foreground">Permit point accumulation on this item</p>
-                    </div>
-                    <Switch
-                      checked={editForm.allowRewardEarning}
-                      onCheckedChange={(val) => setFormState('allowRewardEarning', val)}
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-card/60 border border-border/40">
-                    <div>
-                      <Label className="font-bold text-xs">Allow Points Redemption</Label>
-                      <p className="text-[10px] text-muted-foreground">Permit redeeming points discount on this item</p>
-                    </div>
-                    <Switch
-                      checked={editForm.allowRewardRedemption}
-                      onCheckedChange={(val) => setFormState('allowRewardRedemption', val)}
-                    />
-                  </div>
-                </div>
-
-                {/* Expiry Date Card */}
-                <div className="p-4 rounded-2xl bg-muted/20 border border-border/50 space-y-1.5">
-                  <Label className="text-xs font-bold">Rule Expiration Date (Optional)</Label>
-                  <Input
-                    type="date"
-                    value={editForm.rewardExpiryDate}
-                    onChange={(e) => setFormState('rewardExpiryDate', e.target.value)}
-                    className="bg-card/80 border-border/80 font-semibold h-10 rounded-xl"
-                  />
-                  <p className="text-[11px] text-muted-foreground">Leave empty for non-expiring permanent override rule</p>
-                </div>
-              </form>
-            </div>
-
-            {/* Sticky Action Footer */}
-            <div className="sticky bottom-0 bg-card/90 backdrop-blur-md p-4 border-t border-border/40 flex justify-end gap-3 shrink-0">
-              <Button type="button" variant="outline" onClick={() => setSheetOpen(false)} className="h-11 px-5 rounded-xl font-semibold">
-                Cancel
-              </Button>
-              <Button form="product-reward-form" type="submit" disabled={saving} className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-extrabold h-11 px-6 rounded-xl shadow-lg shadow-amber-500/25 transition-all hover:scale-[1.01] active:scale-[0.99]">
-                <Save className="mr-2 h-4 w-4" /> {saving ? 'Saving Rule...' : 'Save Product Rule'}
-              </Button>
-            </div>
-          </SheetContent>
-        </Sheet>
-      </div>
-    </AdminLayout>
+          <FormSection title="Expiry" icon={Calendar}>
+            <Field label="Rule ends on (optional)" htmlFor="rewardExpiryDate" hint="Leave empty to keep it forever">
+              <input
+                id="rewardExpiryDate"
+                type="date"
+                value={editForm.rewardExpiryDate}
+                onChange={(e) => setFormState('rewardExpiryDate', e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+          </FormSection>
+        </form>
+      </FormSheet>
+    </LoyaltyPage>
   );
 }
