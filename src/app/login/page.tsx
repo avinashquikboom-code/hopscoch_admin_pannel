@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Lock,
@@ -18,7 +17,8 @@ import { API_BASE } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { BrandShowcase, SHOWCASE_METRICS } from '@/components/auth/brand-showcase';
+import { LoginBackdrop, Wordmark, BrandStory } from '@/components/auth/brand-showcase';
+import { displaySerif } from '@/components/auth/fonts';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -78,228 +78,164 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="min-h-dvh w-full max-w-full overflow-x-hidden xl:h-dvh xl:overflow-hidden grid grid-cols-1 lg:grid-cols-[55fr_45fr] xl:grid-cols-[58fr_42fr] font-sans bg-[#040405] text-zinc-100 selection:bg-[#14B8A6] selection:text-black">
-      {/* ── Left Section (58% on xl, 55% on lg): Brand Showcase ──────────── */}
-      <BrandShowcase />
+    <main className="relative min-h-dvh w-full overflow-x-hidden font-sans text-white selection:bg-[#14B8A6] selection:text-white">
+      <LoginBackdrop />
 
-      {/* ── Right Section (42% on xl, 45% on lg, 100% on mobile/tablet) ──── */}
-      <section
-        aria-label="Administrator sign in"
-        className="flex flex-col items-center justify-center min-h-dvh lg:min-h-0 px-4 py-8 sm:px-8 sm:py-10 lg:p-8 xl:p-10 relative bg-[#040405] overflow-hidden"
-      >
-        {/* Subtle turquoise ambient glow */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[85%] h-[65%] rounded-full bg-[#14B8A6]/8 blur-[120px] pointer-events-none" />
+      <div className="relative z-10 min-h-dvh flex flex-col px-5 py-6 sm:px-10 sm:py-8 xl:px-16 xl:py-12">
+        <header>
+          <Wordmark />
+        </header>
 
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: 'easeOut' }}
-          className="w-full max-w-[420px] md:max-w-[460px] lg:max-w-[420px] relative z-10"
-        >
-          {/* Mobile & Tablet/iPad Portrait Brand Header */}
-          <div className="lg:hidden flex flex-col items-center text-center gap-3 mb-6 sm:mb-7">
-            <div className="flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-br from-[#0F766E] to-[#14B8A6] p-0.5 shadow-lg shadow-[#14B8A6]/20">
-              <div className="w-full h-full rounded-[14px] bg-[#09090B] flex items-center justify-center p-2">
-                <Image
-                  src="/logo.png"
-                  alt="FCI Seller Logo"
-                  width={32}
-                  height={32}
-                  className="w-7 h-7 object-contain"
-                  priority
-                />
-              </div>
-            </div>
-            <div>
-              <span className="block text-lg sm:text-xl font-bold tracking-[0.22em] text-white">
-                FCI SELLER
-              </span>
-              <span className="block text-xs text-zinc-400 mt-0.5">
-                Executive Admin Suite
-              </span>
-            </div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-medium bg-white/[0.04] border border-[#14B8A6]/25 text-teal-200">
-              <span className="relative flex h-2 w-2" aria-hidden="true">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#2DD4BF] opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#14B8A6]" />
-              </span>
-              All Systems Operational
-            </div>
-          </div>
+        <div className="flex-1 grid lg:grid-cols-[1fr_440px] xl:grid-cols-[1fr_460px] items-end lg:items-center gap-10 py-8">
+          <BrandStory />
 
-          {/* Dark Glass Login Card */}
-          <div className="relative overflow-hidden bg-[#090B0E]/85 backdrop-blur-xl border border-[#14B8A6]/20 rounded-2xl p-5 sm:p-8 shadow-[0_0_50px_-12px_rgba(20,184,166,0.18)]">
-            {/* Top turquoise accent line */}
-            <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-[#0F766E] via-[#14B8A6] to-[#2DD4BF]" />
+          <motion.section
+            aria-label="Administrator sign in"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full max-w-[440px] mx-auto lg:mx-0 lg:justify-self-end"
+          >
+            <div className="relative rounded-3xl border border-white/20 bg-white/[0.08] backdrop-blur-2xl backdrop-saturate-150 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] p-7 sm:p-9">
+              {/* top sheen */}
+              <div className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
 
-            <div className="space-y-1.5 mb-6 pt-1">
-              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#5EEAD4]">
+                Admin sign in
+              </p>
+              <h2
+                className={`${displaySerif.className} mt-3 text-[40px] leading-none font-medium tracking-tight text-white`}
+              >
                 Welcome back
               </h2>
-              <p className="text-sm text-zinc-400">
-                Sign in to access your FCI Seller admin console.
+              <p className="mt-3 text-sm text-white/65">
+                Enter your credentials to open the FCI Seller console.
+              </p>
+
+              <AnimatePresence mode="wait">
+                {error && (
+                  <motion.div
+                    role="alert"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="mt-6 flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-500/15 border border-rose-300/30 text-rose-100 text-sm">
+                      <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5 text-rose-300" aria-hidden="true" />
+                      <span>{error}</span>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+                <div className="space-y-2">
+                  <Label htmlFor="email" className="text-[13px] font-medium text-white/80">
+                    Email
+                  </Label>
+                  <div className="relative group">
+                    <Mail
+                      className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-white/45 group-focus-within:text-white transition-colors z-10"
+                      aria-hidden="true"
+                    />
+                    <Input
+                      id="email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      placeholder="you@fciseller.com"
+                      className="pl-11 h-12 text-base sm:text-sm rounded-xl bg-white/10 border-white/20 text-white placeholder:text-white/45 shadow-none hover:bg-white/[0.13] focus-visible:bg-white/15 focus-visible:border-white/60 focus-visible:ring-4 focus-visible:ring-white/10 transition-all autofill:shadow-[inset_0_0_0_1000px_rgba(30,30,30,0.9)] autofill:[-webkit-text-fill-color:white]"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="password" className="text-[13px] font-medium text-white/80">
+                    Password
+                  </Label>
+                  <div className="relative group">
+                    <Lock
+                      className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-white/45 group-focus-within:text-white transition-colors z-10"
+                      aria-hidden="true"
+                    />
+                    <Input
+                      id="password"
+                      name="password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      placeholder="Enter your password"
+                      className="pl-11 h-12 text-base sm:text-sm rounded-xl bg-white/10 border-white/20 text-white placeholder:text-white/45 shadow-none hover:bg-white/[0.13] focus-visible:bg-white/15 focus-visible:border-white/60 focus-visible:ring-4 focus-visible:ring-white/10 transition-all autofill:shadow-[inset_0_0_0_1000px_rgba(30,30,30,0.9)] autofill:[-webkit-text-fill-color:white] pr-12"
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-white/50 hover:text-white transition-colors cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <Button
+                  type="submit"
+                  className="w-full h-12 !mt-7 rounded-xl bg-[#0F766E] hover:bg-[#0D8A80] active:bg-[#0B5F58] text-white text-sm font-semibold tracking-wide transition-colors flex items-center justify-center gap-2 cursor-pointer group border border-[#5EEAD4]/25 shadow-[0_10px_30px_-10px_rgba(20,184,166,0.7)] disabled:opacity-60 disabled:cursor-not-allowed"
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <>
+                      <span
+                        className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span>Signing in…</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Sign in</span>
+                      <ArrowRight
+                        className="w-4 h-4 transition-transform group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </>
+                  )}
+                </Button>
+              </form>
+
+              <p className="mt-6 flex items-center gap-2 text-xs text-white/55">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#5EEAD4] shrink-0" aria-hidden="true" />
+                Encrypted session · access is logged and monitored
               </p>
             </div>
+          </motion.section>
+        </div>
 
-            {/* Error Banner */}
-            <AnimatePresence mode="wait">
-              {error && (
-                <motion.div
-                  role="alert"
-                  initial={{ opacity: 0, y: -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  className="flex items-start gap-2.5 mb-5 p-3.5 rounded-xl bg-red-950/40 border border-red-500/30 text-red-300 text-sm"
-                >
-                  <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>{error}</span>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
-              {/* Email */}
-              <div className="space-y-2">
-                <Label
-                  htmlFor="email"
-                  className="text-xs font-semibold text-zinc-300"
-                >
-                  Email address
-                </Label>
-                <div className="relative group">
-                  <Mail
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 group-focus-within:text-[#14B8A6] transition-colors"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    id="email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    inputMode="email"
-                    placeholder="Enter your email"
-                    className="pl-10 h-11 text-base sm:text-sm rounded-xl bg-[#050608] border-zinc-800 text-zinc-100 placeholder:text-zinc-600 focus-visible:border-[#14B8A6] focus-visible:ring-2 focus-visible:ring-[#14B8A6]/25 transition-all"
-                    value={formData.email}
-                    onChange={(e) =>
-                      setFormData({ ...formData, email: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-              </div>
-
-              {/* Password */}
-              <div className="space-y-2">
-                <Label
-                  htmlFor="password"
-                  className="text-xs font-semibold text-zinc-300"
-                >
-                  Password
-                </Label>
-                <div className="relative group">
-                  <Lock
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 group-focus-within:text-[#14B8A6] transition-colors"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    id="password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    placeholder="••••••••"
-                    className="pl-10 pr-11 h-11 text-base sm:text-sm rounded-xl bg-[#050608] border-zinc-800 text-zinc-100 placeholder:text-zinc-600 focus-visible:border-[#14B8A6] focus-visible:ring-2 focus-visible:ring-[#14B8A6]/25 transition-all"
-                    value={formData.password}
-                    onChange={(e) =>
-                      setFormData({ ...formData, password: e.target.value })
-                    }
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8A6] rounded"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    aria-pressed={showPassword}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Eye className="h-4 w-4" aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Full-width teal gradient Sign In button */}
-              <Button
-                type="submit"
-                className="w-full h-11 mt-2 rounded-xl bg-gradient-to-r from-[#0F766E] via-[#0D9488] to-[#14B8A6] hover:brightness-110 text-white text-sm font-semibold tracking-wide transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-[#14B8A6]/20 group border-0 disabled:opacity-60 disabled:cursor-not-allowed"
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <>
-                    <span
-                      className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"
-                      aria-hidden="true"
-                    />
-                    <span>Signing in...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Sign In</span>
-                    <ArrowRight
-                      className="w-4 h-4 transition-transform group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </>
-                )}
-              </Button>
-            </form>
-          </div>
-
-          {/* Tablet / iPad Portrait Compact Telemetry Strip */}
-          <div className="hidden md:grid lg:hidden grid-cols-3 gap-3 mt-5">
-            {SHOWCASE_METRICS.map((m) => {
-              const Icon = m.icon;
-              return (
-                <div
-                  key={m.label}
-                  className="p-3 rounded-xl bg-white/[0.03] border border-[#14B8A6]/15 flex items-center gap-2.5"
-                >
-                  <div className="p-1.5 rounded-lg bg-[#14B8A6]/15 text-[#14B8A6] shrink-0">
-                    <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-white leading-tight">
-                      {m.value}
-                    </div>
-                    <div className="text-[11px] text-zinc-400 truncate">
-                      {m.label}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Security Footer */}
-          <div className="mt-5 space-y-2 text-center px-2">
-            <p className="text-xs text-zinc-500 flex items-center justify-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" aria-hidden="true" />
-              <span>Protected by FCI Seller Enterprise Secure Shield • v2.4.0</span>
-            </p>
-            <p className="text-xs text-zinc-400">
-              Need to delete your FCI Seller app account?{' '}
-              <Link
-                href="/delete-account"
-                className="font-semibold text-[#14B8A6] hover:text-[#2DD4BF] underline underline-offset-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8A6] rounded"
-              >
-                Request account deletion
-              </Link>
-            </p>
-          </div>
-        </motion.div>
-      </section>
+        <footer className="flex flex-col-reverse sm:flex-row gap-2 items-center justify-between text-xs text-white/55">
+          <span>© {new Date().getFullYear()} FCI Seller · Authorised personnel only</span>
+          <span>
+            Need to delete your app account?{' '}
+            <Link
+              href="/delete-account"
+              className="font-medium text-white underline underline-offset-4 decoration-white/40 hover:decoration-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded"
+            >
+              Request deletion
+            </Link>
+          </span>
+        </footer>
+      </div>
     </main>
   );
 }

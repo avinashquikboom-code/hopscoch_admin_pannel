@@ -57,6 +57,7 @@
 }
 
 :root {
+  color-scheme: only light;
   /* ── AURA BRAND TOKENS (shared with website & app) ──────── */
   --aura-primary:        #0F766E;
   --aura-primary-hover:  #115E59;

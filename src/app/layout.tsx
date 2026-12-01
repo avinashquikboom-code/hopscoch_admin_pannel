@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { config } from "@fortawesome/fontawesome-svg-core";
 import "@fortawesome/fontawesome-svg-core/styles.css";
@@ -19,6 +19,11 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "FCI Seller - Admin Panel",
   description: "Production-ready luxury fashion eCommerce Admin Panel",
+};
+
+// Opt out of browser-forced dark mode (Chrome/Brave "Auto Dark Mode", Night Mode).
+export const viewport: Viewport = {
+  colorScheme: "only light",
 };
 
 export default function RootLayout({
