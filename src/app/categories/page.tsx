@@ -113,6 +113,33 @@ function authHeaders(): HeadersInit {
   };
 }
 
+/**
+ * Uploads one category image to S3 via the admin upload endpoint and returns its URL.
+ * Throws with the server's message on failure, so a failed upload is never saved
+ * silently as "no image". The original file is uploaded unmodified (no crop/resize).
+ */
+async function uploadCategoryImage(file: File): Promise<string> {
+  const token =
+    typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+  const fd = new FormData();
+  // `folder` must precede `file` so multer has parsed it when the controller runs.
+  fd.append('folder', 'categories');
+  fd.append('file', file);
+  const res = await fetch(`${API_BASE}/api/admin/upload`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: fd,
+  });
+  const isJson = (res.headers.get('content-type') || '').includes('application/json');
+  const json = isJson ? await res.json().catch(() => null) : null;
+  if (!res.ok) {
+    throw new Error(json?.message || `Image upload failed for "${file.name}" (HTTP ${res.status})`);
+  }
+  const url: string = json?.data?.url || json?.url || '';
+  if (!url) throw new Error(`Image upload for "${file.name}" returned no URL`);
+  return url;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function normalizeCategory(raw: any): CategoryItem {
   return {
@@ -164,6 +191,9 @@ export default function CategoriesPage() {
   const [editSlug, setEditSlug] = useState('');
   const [editOrder, setEditOrder] = useState('');
   const [editDesc, setEditDesc] = useState('');
+  const [editIconFile, setEditIconFile] = useState<File | null>(null);
+  const [editBannerFile, setEditBannerFile] = useState<File | null>(null);
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
   const [sorting, setSorting] = useState<SortingState>([]);
 
   const fetchCategories = useCallback(async () => {
@@ -229,54 +259,19 @@ export default function CategoriesPage() {
 
     try {
       if (iconFile) {
-        const iconFormData = new FormData();
-        iconFormData.append('file', iconFile);
-        const token =
-          typeof window !== 'undefined'
-            ? localStorage.getItem('auth_token')
-            : null;
-        const uploadHeaders: HeadersInit = token
-          ? { Authorization: `Bearer ${token}` }
-          : {};
-        const iconRes = await fetch(`${API_BASE}/api/admin/upload`, {
-          method: 'POST',
-          headers: uploadHeaders,
-          body: iconFormData,
-        });
-        if (iconRes.ok) {
-          const iconJson = await iconRes.json();
-          iconUrl = iconJson.data?.url || iconJson.url || '';
-        }
+        iconUrl = await uploadCategoryImage(iconFile);
       }
-
       if (bannerFiles.length > 0) {
         const uploadedUrls: string[] = [];
-        const token =
-          typeof window !== 'undefined'
-            ? localStorage.getItem('auth_token')
-            : null;
-        const uploadHeaders: HeadersInit = token
-          ? { Authorization: `Bearer ${token}` }
-          : {};
-
         for (const file of bannerFiles) {
-          const bannerFormData = new FormData();
-          bannerFormData.append('file', file);
-          const bannerRes = await fetch(`${API_BASE}/api/admin/upload`, {
-            method: 'POST',
-            headers: uploadHeaders,
-            body: bannerFormData,
-          });
-          if (bannerRes.ok) {
-            const bannerJson = await bannerRes.json();
-            const url = bannerJson.data?.url || bannerJson.url || '';
-            if (url) uploadedUrls.push(url);
-          }
+          uploadedUrls.push(await uploadCategoryImage(file));
         }
         bannerUrl = uploadedUrls.join(',');
       }
-    } catch (err) {
-      console.error('Error uploading category files:', err);
+    } catch (err: unknown) {
+      // Do not create the category without the images the admin selected.
+      toast.error(err instanceof Error ? err.message : 'Category image upload failed');
+      return;
     }
 
     const body = {
@@ -379,16 +374,32 @@ export default function CategoriesPage() {
   };
 
   const handleSaveCategory = async () => {
-    if (!selectedCategory) return;
-    const updated: CategoryItem = {
-      ...selectedCategory,
-      name: editName,
-      slug: editSlug,
-      order: parseInt(editOrder, 10) || 1,
-      description: editDesc,
-    };
+    if (!selectedCategory || isSavingCategory) return;
+    setIsSavingCategory(true);
 
     try {
+      // Only send image fields when the admin picked a replacement, so saving
+      // text edits never clears or overwrites an existing image.
+      const imagePatch: { iconUrl?: string; bannerUrl?: string } = {};
+      if (editIconFile) {
+        imagePatch.iconUrl = await uploadCategoryImage(editIconFile);
+      }
+      if (editBannerFile) {
+        // Replace the main (first) banner, keep any additional banners.
+        const newMain = await uploadCategoryImage(editBannerFile);
+        const rest = (selectedCategory.bannerUrl || '').split(',').filter(Boolean).slice(1);
+        imagePatch.bannerUrl = [newMain, ...rest].join(',');
+      }
+
+      const updated: CategoryItem = {
+        ...selectedCategory,
+        name: editName,
+        slug: editSlug,
+        order: parseInt(editOrder, 10) || 1,
+        description: editDesc,
+        ...imagePatch,
+      };
+
       const res = await fetch(
         `${API_BASE}/api/categories/${selectedCategory.id}`,
         {
@@ -399,12 +410,14 @@ export default function CategoriesPage() {
             slug: editSlug,
             order: parseInt(editOrder, 10) || 1,
             description: editDesc,
+            ...imagePatch,
           }),
         }
       );
 
       if (!res.ok) {
-        throw new Error('Failed to update category');
+        const json = await res.json().catch(() => null);
+        throw new Error(json?.message || 'Failed to update category');
       }
 
       setCategoriesList((prev) =>
@@ -412,11 +425,15 @@ export default function CategoriesPage() {
       );
       setSelectedCategory(updated);
       setIsEditing(false);
+      setEditIconFile(null);
+      setEditBannerFile(null);
       toast.success('Category updated successfully');
     } catch (e: unknown) {
       toast.error(
         e instanceof Error ? e.message : 'Failed to update category'
       );
+    } finally {
+      setIsSavingCategory(false);
     }
   };
 
@@ -1322,6 +1339,8 @@ export default function CategoriesPage() {
                             setEditSlug(selectedCategory.slug);
                             setEditOrder(String(selectedCategory.order));
                             setEditDesc(selectedCategory.description);
+                            setEditIconFile(null);
+                            setEditBannerFile(null);
                             setIsEditing(true);
                           }
                         }}
@@ -1509,6 +1528,50 @@ export default function CategoriesPage() {
                       </p>
                     )}
                   </div>
+
+                  {isEditing && (
+                    <div className="space-y-3">
+                      <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                        Replace Images
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        Leave empty to keep the current image. The website shows the main banner
+                        (or the icon if there is no banner) inside a circle, so use a square image
+                        with the subject centred.
+                      </p>
+                      {(
+                        [
+                          ['Category Icon', editIconFile, setEditIconFile, selectedCategory.iconUrl],
+                          ['Main Banner', editBannerFile, setEditBannerFile, (selectedCategory.bannerUrl || '').split(',')[0]],
+                        ] as const
+                      ).map(([label, file, setFile, current]) => (
+                        <div key={label} className="flex items-center gap-3">
+                          <div className="w-14 h-14 rounded-full border border-slate-200 overflow-hidden flex-shrink-0 bg-slate-50">
+                            {file ? (
+                              <img src={URL.createObjectURL(file)} alt={`${label} preview`} className="w-full h-full object-cover object-center" />
+                            ) : current ? (
+                              <img src={getImageUrl(current)} alt={`Current ${label}`} className="w-full h-full object-cover object-center" />
+                            ) : null}
+                          </div>
+                          <div className="flex-1 space-y-1">
+                            <Label className="text-[11px] font-semibold text-slate-600">{label}</Label>
+                            <Input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              disabled={isSavingCategory}
+                              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                              className="rounded-xl border-slate-200 cursor-pointer pt-2 text-xs"
+                            />
+                          </div>
+                          {file && (
+                            <button type="button" onClick={() => setFile(null)} className="text-slate-400 hover:text-slate-700" title="Keep current image">
+                              <X className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   {selectedCategory.children &&
                     selectedCategory.children.length > 0 && (
