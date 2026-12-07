@@ -106,9 +106,52 @@ export default function BannersPage() {
   const [editDesc, setEditDesc] = useState('');
 
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [uploadedImageUrl, setUploadedImageUrl] = useState<string>('');
   const [editImageFile, setEditImageFile] = useState<File | null>(null);
+  const [uploadedEditImageUrl, setUploadedEditImageUrl] = useState<string>('');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
+
+  const previewUrl = useMemo(() => (imageFile ? URL.createObjectURL(imageFile) : ''), [imageFile]);
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  const editPreviewUrl = useMemo(
+    () => (editImageFile ? URL.createObjectURL(editImageFile) : ''),
+    [editImageFile]
+  );
+  useEffect(() => {
+    return () => {
+      if (editPreviewUrl) URL.revokeObjectURL(editPreviewUrl);
+    };
+  }, [editPreviewUrl]);
+
+  const uploadBannerAsset = async (file: File): Promise<string> => {
+    const uploadFormData = new FormData();
+    uploadFormData.append('folder', 'banners');
+    uploadFormData.append('file', file);
+    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    const uploadHeaders: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+
+    const uploadRes = await fetch(`${API_BASE}/api/admin/upload`, {
+      method: 'POST',
+      headers: uploadHeaders,
+      body: uploadFormData,
+    });
+    const uploadJson = await uploadRes.json().catch(() => ({}));
+    if (!uploadRes.ok) {
+      throw new Error(uploadJson?.message || `Image upload failed (${uploadRes.status})`);
+    }
+    const url = uploadJson.data?.url || uploadJson.url || '';
+    if (!url) {
+      throw new Error('Image upload succeeded but server did not return an image URL');
+    }
+    return url;
+  };
 
   const fetchBanners = useCallback(async () => {
     setLoading(true); setError(null);
@@ -126,28 +169,18 @@ export default function BannersPage() {
   const handleCreateBanner = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
-    setIsSubmitting(true);
-    let imageUrl = '';
 
+    if (!imageFile && !uploadedImageUrl) {
+      toast.error('Please select a banner image before publishing.');
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
-      if (imageFile) {
-        const uploadFormData = new FormData();
-        uploadFormData.append('file', imageFile);
-        const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-        const uploadHeaders: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
-        const uploadRes = await fetch(`${API_BASE}/api/admin/upload`, {
-          method: 'POST',
-          headers: uploadHeaders,
-          body: uploadFormData,
-        });
-        if (!uploadRes.ok) {
-          throw new Error('Image upload failed');
-        }
-        const uploadJson = await uploadRes.json();
-        imageUrl = uploadJson.data?.url || uploadJson.url || '';
-        if (!imageUrl) {
-          throw new Error('No URL returned from server');
-        }
+      let imageUrl = uploadedImageUrl;
+      if (!imageUrl && imageFile) {
+        imageUrl = await uploadBannerAsset(imageFile);
+        setUploadedImageUrl(imageUrl);
       }
 
       const body = {
@@ -162,25 +195,27 @@ export default function BannersPage() {
         imageUrl,
       };
 
-      const res = await fetch(`${API_BASE}/api/settings/banners`, { 
-        method: 'POST', 
-        headers: authHeaders(), 
-        body: JSON.stringify(body) 
+      const res = await fetch(`${API_BASE}/api/settings/banners`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(body),
       });
 
-      if (res.ok) { 
-        toast.success('Banner created successfully');
+      const resJson = await res.json().catch(() => ({}));
+      if (res.ok) {
+        toast.success('Banner published successfully');
         setFormData({ title: '', type: 'home', link: '', position: '1', startDate: '', endDate: '', isActive: true, description: '' });
         setImageFile(null);
+        setUploadedImageUrl('');
+        if (fileInputRef.current) fileInputRef.current.value = '';
         setIsAddOpen(false);
-        await fetchBanners(); 
-      } else { 
-        const errJson = await res.json().catch(() => ({}));
-        toast.error(errJson.message || 'Failed to create banner');
+        await fetchBanners();
+      } else {
+        toast.error(resJson.message || 'Failed to create banner');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error creating banner:', err);
-      toast.error(`Error: ${err.message || 'Network Error'}`);
+      toast.error(err instanceof Error ? err.message : 'Image upload failed. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -221,51 +256,17 @@ export default function BannersPage() {
   };
 
   const handleSaveBanner = async () => {
-    if (!selectedBanner) return;
-    let imageUrl = selectedBanner.imageUrl;
+    if (!selectedBanner || isSavingEdit) return;
+    setIsSavingEdit(true);
 
     try {
+      let imageUrl = selectedBanner.imageUrl;
       if (editImageFile) {
-        const uploadFormData = new FormData();
-        uploadFormData.append('file', editImageFile);
-        const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-        const uploadHeaders: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
-        const uploadRes = await fetch(`${API_BASE}/api/admin/upload`, {
-          method: 'POST',
-          headers: uploadHeaders,
-          body: uploadFormData,
-        });
-        if (!uploadRes.ok) {
-          throw new Error('Image upload failed');
-        }
-        const uploadJson = await uploadRes.json();
-        imageUrl = uploadJson.data?.url || uploadJson.url || '';
-        if (!imageUrl) {
-          throw new Error('No URL returned from server');
-        }
+        imageUrl = uploadedEditImageUrl || (await uploadBannerAsset(editImageFile));
+        setUploadedEditImageUrl(imageUrl);
       }
-    } catch (err: any) {
-      console.error('Error uploading banner edit file:', err);
-      toast.error(`Image upload failed: ${err.message || 'Network Error'}`);
-      return; // Stop update
-    }
 
-    const updated = {
-      ...selectedBanner,
-      title: editTitle,
-      link: editLink,
-      position: parseInt(editPosition) || 1,
-      description: editDesc,
-      imageUrl,
-    };
-
-    setBannersList(prev => prev.map(b => b.id === selectedBanner.id ? updated : b));
-    setSelectedBanner(updated);
-    setIsEditing(false);
-    setEditImageFile(null);
-
-    try {
-      await fetch(`${API_BASE}/api/settings/banners/${selectedBanner.id}`, {
+      const res = await fetch(`${API_BASE}/api/settings/banners/${selectedBanner.id}`, {
         method: 'PUT',
         headers: authHeaders(),
         body: JSON.stringify({
@@ -276,7 +277,32 @@ export default function BannersPage() {
           imageUrl,
         }),
       });
-    } catch {}
+      const resJson = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(resJson?.message || 'Failed to update banner');
+      }
+
+      const updated = {
+        ...selectedBanner,
+        title: editTitle,
+        link: editLink,
+        position: parseInt(editPosition) || 1,
+        description: editDesc,
+        imageUrl,
+      };
+
+      setBannersList((prev) => prev.map((b) => (b.id === selectedBanner.id ? updated : b)));
+      setSelectedBanner(updated);
+      setIsEditing(false);
+      setEditImageFile(null);
+      setUploadedEditImageUrl('');
+      toast.success('Banner updated successfully');
+    } catch (err: unknown) {
+      console.error('Error saving banner:', err);
+      toast.error(err instanceof Error ? err.message : 'Failed to update banner. Please try again.');
+    } finally {
+      setIsSavingEdit(false);
+    }
   };
 
   const moveBanner = (id: string, direction: 'up' | 'down') => {
@@ -728,6 +754,7 @@ export default function BannersPage() {
                     onChange={(e) => {
                       if (e.target.files && e.target.files[0]) {
                         setImageFile(e.target.files[0]);
+                        setUploadedImageUrl('');
                       }
                     }}
                     accept="image/*"
@@ -740,7 +767,7 @@ export default function BannersPage() {
                     {imageFile ? (
                       <div className="space-y-2">
                         <img 
-                          src={URL.createObjectURL(imageFile)} 
+                          src={previewUrl} 
                           alt="Preview" 
                           className="max-h-24 mx-auto object-cover rounded-lg"
                         />
@@ -753,6 +780,7 @@ export default function BannersPage() {
                           onClick={(e) => {
                             e.stopPropagation();
                             setImageFile(null);
+                            setUploadedImageUrl('');
                             if (fileInputRef.current) fileInputRef.current.value = '';
                           }}
                         >
@@ -826,6 +854,7 @@ export default function BannersPage() {
                         variant="outline" 
                         size="icon" 
                         className={`h-9 w-9 rounded-lg transition-colors ${isEditing ? 'text-primary border-primary/40 bg-primary/5' : ''}`} 
+                        disabled={isSavingEdit}
                         onClick={() => {
                           if (isEditing) {
                             handleSaveBanner();
@@ -834,12 +863,14 @@ export default function BannersPage() {
                             setEditLink(selectedBanner.link);
                             setEditPosition(String(selectedBanner.position));
                             setEditDesc(selectedBanner.description);
+                            setEditImageFile(null);
+                            setUploadedEditImageUrl('');
                             setIsEditing(true);
                           }
                         }}
                         title={isEditing ? "Save Banner Details" : "Edit Banner Details"}
                       >
-                        {isEditing ? <Save className="h-4.5 w-4.5" /> : <Edit className="h-4.5 w-4.5" />}
+                        {isEditing ? (isSavingEdit ? <Loader2 className="h-4.5 w-4.5 animate-spin" /> : <Save className="h-4.5 w-4.5" />) : <Edit className="h-4.5 w-4.5" />}
                       </Button>
                       <Button 
                         variant="outline" 
@@ -881,15 +912,12 @@ export default function BannersPage() {
                 {/* Content */}
                 <ScrollArea className="flex-1 p-6 space-y-6 h-full overflow-y-auto">
                   {/* Mock mockup representation card */}
-                  {selectedBanner.imageUrl ? (
-                    <div className="w-full h-40 rounded-xl overflow-hidden shadow-md relative border border-border/20">
+                  {selectedBanner.imageUrl || editPreviewUrl ? (
+                    <div className="w-full h-40 rounded-xl overflow-hidden shadow-md relative border border-border/20 bg-slate-100">
                       <img 
-                        src={editImageFile ? URL.createObjectURL(editImageFile) : getImageUrl(selectedBanner.imageUrl)} 
+                        src={editPreviewUrl || getImageUrl(selectedBanner.imageUrl)} 
                         alt={selectedBanner.title} 
                         className="w-full h-full object-cover"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1200&q=80';
-                        }}
                       />
                       <div className="absolute top-3 left-3 bg-black/40 px-2 py-0.5 rounded text-[10px] font-bold text-white uppercase tracking-widest backdrop-blur">
                         {selectedBanner.type.toUpperCase()} PREVIEW
@@ -919,6 +947,7 @@ export default function BannersPage() {
                         onChange={(e) => {
                           if (e.target.files && e.target.files[0]) {
                             setEditImageFile(e.target.files[0]);
+                            setUploadedEditImageUrl('');
                           }
                         }}
                         accept="image/*"
