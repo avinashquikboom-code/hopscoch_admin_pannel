@@ -171,6 +171,16 @@ const MENU_GROUPS: MenuGroup[] = [
     ],
   },
   {
+    name: 'AI',
+    icon: Sparkles,
+    items: [
+      { name: 'AI Settings', href: '/ai/settings', icon: SlidersHorizontal },
+      { name: 'Product Learning', href: '/ai/learning', icon: Sparkles },
+      { name: 'AI Search', href: '/ai/search', icon: Zap },
+      { name: 'Usage & Cost', href: '/ai/usage', icon: BarChart2 },
+    ],
+  },
+  {
     name: 'Settings',
     icon: Settings,
     items: [

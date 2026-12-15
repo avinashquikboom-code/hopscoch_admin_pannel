@@ -20,6 +20,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   'sub-categories': 'Sub-Categories',
   'colors-sizes': 'Colors & Sizes',
   'visual-search': 'Visual Search',
+  ai: 'AI',
   'delivery-methods': 'Delivery Methods',
   'free-shipping': 'Free Shipping',
   'product-rewards': 'Product Rewards',
