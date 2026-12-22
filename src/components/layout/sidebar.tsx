@@ -74,6 +74,13 @@ interface MenuGroup {
   items: SubItem[];
 }
 
+/** Active when the path equals the href (ignoring trailing slash) or is nested under it. */
+function isItemActive(pathname: string | null | undefined, href: string): boolean {
+  if (!pathname) return false;
+  const p = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return p === href || p.startsWith(href + '/');
+}
+
 const MENU_GROUPS: MenuGroup[] = [
   {
     name: 'Catalog',
@@ -243,7 +250,7 @@ export function Sidebar({
     if (!pathname) return;
     MENU_GROUPS.forEach((group) => {
       const isMatch = group.items.some(
-        (item) => pathname === item.href || pathname.startsWith(item.href + '/')
+        (item) => isItemActive(pathname, item.href)
       );
       if (isMatch) {
         setOpenGroups((prev) => ({ ...prev, [group.name]: true }));
@@ -384,7 +391,7 @@ export function Sidebar({
             {MENU_GROUPS.map((group) => {
               const isOpen = openGroups[group.name];
               const isGroupActive = group.items.some(
-                (item) => pathname === item.href || pathname?.startsWith(item.href + '/')
+                (item) => isItemActive(pathname, item.href)
               );
               const GroupIcon = group.icon;
 
@@ -447,7 +454,7 @@ export function Sidebar({
                           )}
                         >
                           {group.items.map((item) => {
-                            const isActive = pathname === item.href;
+                            const isActive = isItemActive(pathname, item.href);
                             const ItemIcon = item.icon;
                             return (
                               <Link
