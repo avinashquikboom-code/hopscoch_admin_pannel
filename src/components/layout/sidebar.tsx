@@ -57,6 +57,7 @@ import {
   Users,
   Wallet,
   Zap,
+  Camera,
 } from '@/components/icons/fa-icons';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -184,6 +185,7 @@ const MENU_GROUPS: MenuGroup[] = [
       { name: 'AI Settings', href: '/ai/settings', icon: SlidersHorizontal },
       { name: 'Product Learning', href: '/ai/learning', icon: Sparkles },
       { name: 'AI Search', href: '/ai/search', icon: Zap },
+      { name: 'Image Search Test', href: '/ai/image-search', icon: Camera },
       { name: 'Usage & Cost', href: '/ai/usage', icon: BarChart2 },
     ],
   },
